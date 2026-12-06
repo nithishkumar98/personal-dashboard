@@ -79,3 +79,6 @@ src/lib/        supabase client, data store, goal engine, debt planner, date hel
 src/components/ shadcn ui + shared (filters, stat cards, goal cards/dialog)
 src/pages/      Overview, Goals, Expenses, Kanban, Debt, Diet, Health
 ```
+
+## Install on your phone (PWA)
+The deployed site (Vercel) is an installable app. Open it in Chrome on Android and choose **Install app** / **Add to Home screen**; on iPhone use Safari → Share → **Add to Home Screen**. It opens full screen with its own icon. The service worker (`public/sw.js`) caches the app shell; data still comes from Supabase, so you need a connection to see live data.

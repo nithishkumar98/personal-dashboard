@@ -8,3 +8,8 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>
 );
+
+// Installable app: register the service worker on the real website (not in the hosted artifact or dev server).
+if (import.meta.env.PROD && import.meta.env.MODE === "production" && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => { /* optional */ }); });
+}
