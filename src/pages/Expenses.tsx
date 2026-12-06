@@ -174,6 +174,10 @@ export default function ExpensesPage() {
   const [maxAmt, setMaxAmt] = useState("");
   const [q, setQ] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
+  const [view, setView] = useState("insights");
+  // phones always show Insights (the tab switch is hidden there)
+  const [isPhone, setIsPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches);
+  useEffect(() => { const mq = window.matchMedia("(max-width: 767px)"); const f = () => setIsPhone(mq.matches); mq.addEventListener("change", f); return () => mq.removeEventListener("change", f); }, []);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
   useQuickAdd(() => { setEditing(null); setOpen(true); });
@@ -313,9 +317,9 @@ export default function ExpensesPage() {
           hint={[...filtered].sort((a, b) => b.amount - a.amount)[0]?.note || undefined} />
       </div>
 
-      <Tabs defaultValue="insights" className="mt-2">
-        <TabsList><TabsTrigger value="insights">Insights</TabsTrigger><TabsTrigger value="calendar"><CalendarDays className="mr-1.5 h-4 w-4" />Calendar</TabsTrigger></TabsList>
-        <TabsContent value="insights" className="mt-4">
+      <Tabs value={isPhone ? "insights" : view} onValueChange={setView} className="mt-2">
+        <TabsList className="hidden md:inline-flex"><TabsTrigger value="insights">Insights</TabsTrigger><TabsTrigger value="calendar"><CalendarDays className="mr-1.5 h-4 w-4" />Calendar</TabsTrigger></TabsList>
+        <TabsContent value="insights" className="mt-2 md:mt-4">
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
         <Section title="Spending over time" className="lg:col-span-2">
           <div className="h-64">
