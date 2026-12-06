@@ -1,0 +1,309 @@
+import { useEffect, useMemo, useState } from "react";
+import { format, parseISO } from "date-fns";
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CreditCard, Pencil, Plus, Search, Wallet, X } from "lucide-react";
+import { PaymentMethodsDialog, kindIcon } from "@/components/PaymentMethods";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  ChartTooltip, DeleteButton, MultiFilter, useQuickAdd, Empty, Field, PageHeader, RangeFilter, SERIES, Section, StatCard,
+  axisProps, gridProps, initialRange, useBusy } from "@/components/common";
+import { GoalStrip } from "@/components/goals";
+import { useData } from "@/lib/data";
+import { daysBetween, inRange, today } from "@/lib/period";
+import { EXPENSE_CATEGORIES, PAYMENT_METHODS, pmDetail, type Expense } from "@/lib/types";
+import { money, compact } from "@/lib/utils";
+
+const blank = (): Partial<Expense> => ({ spent_on: today(), amount: 0, category: "Food & Dining", payment_method: "UPI", payment_method_id: null, note: "" });
+
+export function ExpenseDialog({ open, onOpenChange, initial }: { open: boolean; onOpenChange: (o: boolean) => void; initial?: Expense | null }) {
+  const { expenses, methods } = useData();
+  const [manage, setManage] = useState(false);
+  const [e, setE] = useState<Partial<Expense>>(blank());
+  useEffect(() => { if (open) setE(initial ?? blank()); }, [open, initial]);
+  const set = (p: Partial<Expense>) => setE((x) => ({ ...x, ...p }));
+  const { busy, run } = useBusy();
+  const save = (...a: Parameters<typeof saveRaw>) => run(() => saveRaw(...a));
+  const saveRaw = async (another = false) => {
+    if (!e.amount || !e.category) return;
+    if (initial) await expenses.update(initial.id, e);
+    else await expenses.insert(e);
+    if (another) setE({ ...blank(), spent_on: e.spent_on, payment_method: e.payment_method, payment_method_id: e.payment_method_id });
+    else onOpenChange(false);
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{initial ? "Edit expense" : "Add expense"}</DialogTitle></DialogHeader>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Amount (₹)">
+            <Input autoFocus type="number" inputMode="decimal" value={e.amount || ""} onChange={(x) => set({ amount: Number(x.target.value) })}
+              onKeyDown={(k) => k.key === "Enter" && save()} />
+          </Field>
+          <Field label="Date"><Input type="date" value={e.spent_on} onChange={(x) => set({ spent_on: x.target.value })} /></Field>
+          <Field label="Category">
+            <Select value={e.category} onValueChange={(c) => set({ category: c })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>{EXPENSE_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+            </Select>
+          </Field>
+          <Field label="Paid via" className="min-w-0">
+            <Select value={e.payment_method_id ? `pm:${e.payment_method_id}` : e.payment_method ? `type:${e.payment_method}` : ""}
+              onValueChange={(v) => {
+                if (v === "manage") { setManage(true); return; }
+                if (v.startsWith("pm:")) { const m = methods.rows.find((x) => x.id === v.slice(3)); set({ payment_method_id: m?.id ?? null, payment_method: m?.alias ?? null }); }
+                else set({ payment_method_id: null, payment_method: v.slice(5) });
+              }}>
+              <SelectTrigger className="w-full [&>span]:truncate [&>span]:text-left"><SelectValue placeholder="Choose…" /></SelectTrigger>
+              <SelectContent>
+                {methods.rows.filter((m) => m.is_active || m.id === e.payment_method_id).map((m) => (
+                  <SelectItem key={m.id} value={`pm:${m.id}`}>{m.alias}{pmDetail(m) ? ` · ${pmDetail(m)}` : ""}</SelectItem>
+                ))}
+                {PAYMENT_METHODS.map((c) => <SelectItem key={c} value={`type:${c}`}>{c}</SelectItem>)}
+                <SelectItem value="manage">⚙ Manage cards & accounts…</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Note" className="col-span-2">
+            <Input value={e.note ?? ""} onChange={(x) => set({ note: x.target.value })} placeholder="What was it for?" onKeyDown={(k) => k.key === "Enter" && save()} />
+          </Field>
+        </div>
+        <DialogFooter className="gap-2">
+          {!initial && <Button variant="outline" onClick={() => save(true)} disabled={busy}>Save & add another</Button>}
+          <Button onClick={() => save()} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
+        </DialogFooter>
+      </DialogContent>
+      <PaymentMethodsDialog open={manage} onOpenChange={setManage} />
+    </Dialog>
+  );
+}
+
+export default function ExpensesPage() {
+  const { expenses, methods } = useData();
+  const [manage, setManage] = useState(false);
+  const methodById = useMemo(() => new Map(methods.rows.map((m) => [m.id, m])), [methods.rows]);
+  const [range, setRange] = useState(initialRange("month"));
+  const [cats, setCats] = useState<string[]>([]);
+  const [pms, setPms] = useState<string[]>([]);
+  const [banks, setBanks] = useState<string[]>([]);
+  const [minAmt, setMinAmt] = useState("");
+  const [maxAmt, setMaxAmt] = useState("");
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Expense | null>(null);
+  useQuickAdd(() => { setEditing(null); setOpen(true); });
+
+  const pmKey = (e: Expense) => (e.payment_method_id ? `pm:${e.payment_method_id}` : e.payment_method ? `type:${e.payment_method}` : "type:Other");
+  const filtered = useMemo(
+    () => {
+      const lo = minAmt === "" ? -Infinity : Number(minAmt), hi = maxAmt === "" ? Infinity : Number(maxAmt);
+      return expenses.rows
+        .filter((e) => inRange(e.spent_on, range.from, range.to))
+        .filter((e) => !cats.length || cats.includes(e.category))
+        .filter((e) => !pms.length || pms.includes(pmKey(e)))
+        .filter((e) => !banks.length || banks.includes(methodById.get(e.payment_method_id ?? "")?.bank_name ?? ""))
+        .filter((e) => e.amount >= lo && e.amount <= hi)
+        .filter((e) => !q || `${e.note ?? ""} ${e.category} ${e.payment_method ?? ""}`.toLowerCase().includes(q.toLowerCase()))
+        .sort((a, b) => b.spent_on.localeCompare(a.spent_on));
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [expenses.rows, range, cats, pms, banks, minAmt, maxAmt, q, methodById]
+  );
+  const activeFilters = (cats.length ? 1 : 0) + (pms.length ? 1 : 0) + (banks.length ? 1 : 0) + (minAmt !== "" || maxAmt !== "" ? 1 : 0) + (q ? 1 : 0) + (range.preset !== "month" ? 1 : 0);
+  const clearAll = () => { setCats([]); setPms([]); setBanks([]); setMinAmt(""); setMaxAmt(""); setQ(""); setRange(initialRange("month")); };
+  const bankOptions = [...new Set(methods.rows.map((m) => m.bank_name).filter((b): b is string => !!b))].sort();
+
+  const byMethod = useMemo(() => {
+    const m = new Map<string, { label: string; detail: string; value: number; count: number }>();
+    filtered.forEach((e) => {
+      const k = pmKey(e), pm = e.payment_method_id ? methodById.get(e.payment_method_id) : undefined;
+      const cur = m.get(k) ?? { label: pm?.alias ?? e.payment_method ?? "Other", detail: pm ? pmDetail(pm) : "", value: 0, count: 0 };
+      cur.value += e.amount; cur.count += 1; m.set(k, cur);
+    });
+    return [...m.entries()].map(([key, v]) => ({ key, ...v })).sort((a, b) => b.value - a.value);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtered, methodById]);
+
+  const total = filtered.reduce((s, e) => s + e.amount, 0);
+  const firstDay = range.preset === "all" ? filtered.at(-1)?.spent_on ?? today() : range.from;
+  const lastDay = range.to > today() ? today() : range.to;
+  const days = Math.max(1, daysBetween(firstDay, lastDay).length);
+
+  const byCategory = useMemo(() => {
+    const m = new Map<string, number>();
+    filtered.forEach((e) => m.set(e.category, (m.get(e.category) ?? 0) + e.amount));
+    const sorted = [...m.entries()].sort((a, b) => b[1] - a[1]);
+    // Top 7 keep their own colour; rest fold into "Other"
+    const top = sorted.slice(0, 7).map(([name, value]) => ({ name, value }));
+    const rest = sorted.slice(7).reduce((s, [, v]) => s + v, 0);
+    return rest ? [...top, { name: "Everything else", value: rest }] : top;
+  }, [filtered]);
+  // Colour follows the category, not its rank
+  // Colour follows the category (ranked by all-time spend so it never changes with filters); 8th+ are grey.
+  const colorRank = useMemo(() => {
+    const m = new Map<string, number>();
+    expenses.rows.forEach((e) => m.set(e.category, (m.get(e.category) ?? 0) + e.amount));
+    return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+  }, [expenses.rows]);
+  const colorOf = (name: string) => {
+    const i = colorRank.indexOf(name);
+    return i < 0 || i > 7 ? "hsl(var(--muted-foreground))" : SERIES[i];
+  };
+
+  const daily = useMemo(() => {
+    const span = daysBetween(firstDay, lastDay);
+    const m = new Map<string, number>();
+    filtered.forEach((e) => m.set(e.spent_on, (m.get(e.spent_on) ?? 0) + e.amount));
+    if (span.length > 62) {
+      const months = new Map<string, number>();
+      filtered.forEach((e) => months.set(e.spent_on.slice(0, 7), (months.get(e.spent_on.slice(0, 7)) ?? 0) + e.amount));
+      return [...months.entries()].sort().map(([k, v]) => ({ label: format(parseISO(k + "-01"), "MMM yy"), Spent: v }));
+    }
+    return span.map((d) => ({ label: format(parseISO(d), "d MMM"), Spent: m.get(d) ?? 0 }));
+  }, [filtered, firstDay, lastDay]);
+
+  return (
+    <>
+      <PageHeader title="Daily Expenses" description="Track every rupee against your weekly, monthly and yearly budgets.">
+        <Button variant="outline" onClick={() => setManage(true)}><CreditCard /> Cards & accounts</Button>
+        <Button onClick={() => { setEditing(null); setOpen(true); }}><Plus /> Add expense</Button>
+      </PageHeader>
+      <GoalStrip domain="expense" />
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <RangeFilter value={range} onChange={setRange} />
+        <MultiFilter label="Category" value={cats} onChange={setCats} options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: c }))} />
+        <MultiFilter label="Payment method" value={pms} onChange={setPms} className="min-w-[150px]"
+          options={[
+            ...methods.rows.map((m) => ({ value: `pm:${m.id}`, label: m.alias + (m.last4 ? ` ••${m.last4}` : ""), group: "Saved cards & accounts" })),
+            ...PAYMENT_METHODS.map((c) => ({ value: `type:${c}`, label: c, group: "Other types" })),
+          ]} />
+        {bankOptions.length > 0 && <MultiFilter label="Bank" value={banks} onChange={setBanks} options={bankOptions.map((b) => ({ value: b, label: b }))} />}
+        <div className="flex items-center gap-1">
+          <Input type="number" inputMode="decimal" className="h-8 w-[84px]" placeholder="Min ₹" value={minAmt} onChange={(e) => setMinAmt(e.target.value)} aria-label="Minimum amount" />
+          <span className="text-xs text-muted-foreground">–</span>
+          <Input type="number" inputMode="decimal" className="h-8 w-[84px]" placeholder="Max ₹" value={maxAmt} onChange={(e) => setMaxAmt(e.target.value)} aria-label="Maximum amount" />
+        </div>
+        <div className="relative">
+          <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
+          <Input className="h-8 w-[170px] pl-8" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        {activeFilters > 0 && (
+          <Button variant="ghost" size="sm" className="h-8 gap-1 text-muted-foreground" onClick={clearAll}><X className="h-3.5 w-3.5" />Clear filters ({activeFilters})</Button>
+        )}
+      </div>
+
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Total spent" value={money(total)} icon={<Wallet />} hint={`${filtered.length} transactions`} />
+        <StatCard label="Average per day" value={money(total / days)} hint={`over ${days} days`} />
+        <StatCard label="Top category" value={byCategory[0]?.name ?? "—"} hint={byCategory[0] ? money(byCategory[0].value) : undefined} />
+        <StatCard label="Biggest expense" value={money(Math.max(0, ...filtered.map((e) => e.amount)))}
+          hint={[...filtered].sort((a, b) => b.amount - a.amount)[0]?.note || undefined} />
+      </div>
+
+      <div className="mb-4 grid gap-4 lg:grid-cols-3">
+        <Section title="Spending over time" className="lg:col-span-2">
+          <div className="h-64">
+            <ResponsiveContainer>
+              <BarChart data={daily} margin={{ left: 0, right: 8 }}>
+                <CartesianGrid {...gridProps} />
+                <XAxis dataKey="label" {...axisProps} minTickGap={16} />
+                <YAxis {...axisProps} width={56} tickFormatter={compact} />
+                <Tooltip cursor={{ fill: "hsl(var(--muted))" }} content={<ChartTooltip format={money} />} />
+                <Bar dataKey="Spent" fill={SERIES[0]} radius={[4, 4, 0, 0]} maxBarSize={28} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Section>
+        <Section title="By category">
+          {byCategory.length ? (
+            <>
+              <div className="h-40">
+                <ResponsiveContainer>
+                  <PieChart>
+                    <Pie data={byCategory} dataKey="value" nameKey="name" innerRadius={45} outerRadius={70} paddingAngle={1} stroke="hsl(var(--card))" strokeWidth={2}>
+                      {byCategory.map((c) => <Cell key={c.name} fill={colorOf(c.name)} />)}
+                    </Pie>
+                    <Tooltip content={<ChartTooltip format={money} />} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <ul className="mt-2 space-y-1 text-xs">
+                {byCategory.map((c) => (
+                  <li key={c.name} className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 rounded-sm" style={{ background: colorOf(c.name) }} />
+                    <button className="truncate hover:underline" onClick={() => setCats(c.name === "Everything else" ? [] : [c.name])}>{c.name}</button>
+                    <span className="ml-auto tabular-nums">{money(c.value)}</span>
+                    <span className="w-10 text-right tabular-nums text-muted-foreground">{total ? Math.round((c.value / total) * 100) : 0}%</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : <Empty>No expenses in this range.</Empty>}
+        </Section>
+      </div>
+
+      <Section title="By card / payment method" className="mb-4">
+        {byMethod.length ? (
+          <ul className="space-y-2.5">
+            {byMethod.map((m) => (
+              <li key={m.key}>
+                <button className="flex w-full items-center gap-3 text-left text-sm hover:opacity-80" onClick={() => setPms([m.key])}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{m.label}</span>
+                    {m.detail && <span className="block truncate text-xs text-muted-foreground">{m.detail}</span>}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{m.count} txn</span>
+                  <span className="w-24 text-right tabular-nums">{money(m.value)}</span>
+                  <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{total ? Math.round((m.value / total) * 100) : 0}%</span>
+                </button>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${total ? (m.value / total) * 100 : 0}%`, background: SERIES[0] }} /></div>
+              </li>
+            ))}
+          </ul>
+        ) : <Empty>No expenses in this range.</Empty>}
+      </Section>
+
+      <Section title={`Transactions (${filtered.length})`}>
+        {filtered.length ? (
+          <Table>
+            <TableHeader>
+              <TableRow><TableHead>Date</TableHead><TableHead>Category</TableHead><TableHead>Note</TableHead><TableHead>Via</TableHead><TableHead className="text-right">Amount</TableHead><TableHead /></TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.slice(0, 300).map((e) => (
+                <TableRow key={e.id}>
+                  <TableCell className="whitespace-nowrap">{format(parseISO(e.spent_on), "d MMM yyyy")}</TableCell>
+                  <TableCell>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-sm" style={{ background: colorOf(e.category) }} />{e.category}
+                    </span>
+                  </TableCell>
+                  <TableCell className="max-w-[260px] truncate text-muted-foreground">{e.note}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {(() => {
+                      const m = e.payment_method_id ? methodById.get(e.payment_method_id) : undefined;
+                      if (!m) return e.payment_method;
+                      const Icon = kindIcon(m.kind);
+                      return <span className="inline-flex items-center gap-1.5" title={pmDetail(m)}><Icon className="h-3.5 w-3.5" />{m.alias}{m.last4 && <span className="text-xs tabular-nums opacity-70">••{m.last4}</span>}</span>;
+                    })()}
+                  </TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">{money(e.amount)}</TableCell>
+                  <TableCell className="w-20 text-right">
+                    <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" onClick={() => { setEditing(e); setOpen(true); }}><Pencil /></Button>
+                    <DeleteButton onConfirm={() => expenses.remove(e.id)} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : <Empty>Nothing matches these filters.</Empty>}
+      </Section>
+      <ExpenseDialog open={open} onOpenChange={setOpen} initial={editing} />
+      <PaymentMethodsDialog open={manage} onOpenChange={setManage} />
+    </>
+  );
+}
