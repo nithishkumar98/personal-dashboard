@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ColorPicker, DeleteButton, Empty, Field, PageHeader, useBusy } from "@/components/common";
 import { AutopayFields, autopayValid, blankAutopay, ordinal, type AutopayDraft } from "@/components/AutopayForm";
+import { buzz, click, getFeel, setFeel, type FeelKind } from "@/lib/feel";
 import { InstallButton } from "@/components/InstallApp";
 import { MethodDialog, kindIcon, type MethodGroup } from "@/components/PaymentMethods";
 import { accountBalance, nextDue, useCategories } from "@/lib/autopay";
@@ -277,14 +278,48 @@ export default function SettingsPage() {
           <TabsTrigger value="accounts">Accounts</TabsTrigger>
           <TabsTrigger value="categories">Categories</TabsTrigger>
           <TabsTrigger value="autopay">Auto-pay</TabsTrigger>
+          <TabsTrigger value="feel">Sound &amp; haptics</TabsTrigger>
         </TabsList>
         <div className="mt-4 rounded-2xl border border-white/40 bg-card/75 p-4 shadow-soft backdrop-blur-xl dark:border-white/[0.07] dark:bg-card/65">
           <TabsContent value="cards" className="mt-0"><MethodsTab group="card" /></TabsContent>
           <TabsContent value="accounts" className="mt-0"><MethodsTab group="account" /></TabsContent>
           <TabsContent value="categories" className="mt-0"><CategoriesTab /></TabsContent>
           <TabsContent value="autopay" className="mt-0"><AutopayTab /></TabsContent>
+          <TabsContent value="feel" className="mt-0"><FeelTab /></TabsContent>
         </div>
       </Tabs>
     </>
+  );
+}
+
+function FeelSlider({ kind, title, hint }: { kind: FeelKind; title: string; hint: string }) {
+  const [v, setV] = useState(() => getFeel(kind));
+  const preview = () => { if (kind === "sound") click(true); else buzz([14, 20, 10]); };
+  return (
+    <div className="rounded-2xl border bg-card/70 p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="text-sm font-semibold">{title}</div>
+        <div className="text-sm tabular-nums text-muted-foreground">{v === 0 ? "Off" : `${v}%`}</div>
+      </div>
+      <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
+      <input
+        type="range" min={0} max={100} step={5} value={v} aria-label={title}
+        onChange={(e) => { const n = Number(e.target.value); setV(n); setFeel(kind, n); }}
+        onPointerUp={preview} onKeyUp={preview}
+        className="mt-4 h-2 w-full cursor-pointer appearance-none rounded-full bg-muted accent-[hsl(var(--brand))]"
+        style={{ background: `linear-gradient(90deg, hsl(var(--brand)) ${v}%, hsl(var(--muted)) ${v}%)` }}
+      />
+      <div className="mt-3 flex justify-between text-[11px] text-muted-foreground"><span>Off</span><Button type="button" variant="outline" size="sm" className="h-7 rounded-lg" onClick={preview}>Try it</Button><span>Max</span></div>
+    </div>
+  );
+}
+
+function FeelTab() {
+  return (
+    <div className="space-y-3">
+      <FeelSlider kind="sound" title="Click sound" hint="The tick you hear while sliding over the bottom menu. Drag to 0 to mute it." />
+      <FeelSlider kind="haptics" title="Vibration strength" hint="How strong the buzz is on each page you pass. iPhones don't allow web apps to vibrate, so this only affects Android." />
+      <p className="px-1 text-xs text-muted-foreground">Saved on this device only.</p>
+    </div>
   );
 }

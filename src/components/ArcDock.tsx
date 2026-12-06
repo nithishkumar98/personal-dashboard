@@ -2,39 +2,13 @@ import { useEffect, useRef, useState, type TouchEvent } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { NAV } from "@/components/nav";
 import { cn } from "@/lib/utils";
+import { buzz, click, tick, unlockAudio } from "@/lib/feel";
 
 // Geometry (px). The pivot is the centre of the Overview orb; the other pages sit on a half circle around it.
 const R = 190;      // radius of the glass half-disc
 const ORBIT = 136;  // distance of the page buttons from the pivot
 const PIVOT_Y = 50; // pivot height above the bottom edge
 export const DOCK_SPACE = R + PIVOT_Y + 48; // room the page keeps free at the bottom
-
-const buzz = (ms: number | number[] = 8) => { try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
-
-// A short mechanical "tick", synthesised so no audio file is needed. Browsers only allow it after a touch.
-let ac: AudioContext | null = null;
-const audio = () => {
-  try {
-    const C = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!C) return null;
-    ac = ac ?? new C();
-    if (ac.state === "suspended") void ac.resume();
-    return ac;
-  } catch { return null; }
-};
-const click = (strong = false) => {
-  const a = audio(); if (!a) return;
-  const t = a.currentTime;
-  const mk = (type: OscillatorType, f0: number, f1: number, dur: number, vol: number) => {
-    const o = a.createOscillator(), g = a.createGain();
-    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.01);
-  };
-  mk("square", strong ? 1500 : 2100, 700, 0.022, strong ? 0.07 : 0.045); // the click
-  mk("sine", strong ? 190 : 260, 90, strong ? 0.07 : 0.045, strong ? 0.2 : 0.12);  // the thump behind it
-};
-const tick = () => { buzz(6); click(false); };
 
 /** Mobile navigation: Overview in the centre, every other page on a semicircle around it. */
 export function ArcDock() {
@@ -81,7 +55,7 @@ export function ArcDock() {
   };
   const stop = (e: TouchEvent) => e.stopPropagation(); // keep the swipe-to-fold handler out of it
   const orbDown = (e: React.PointerEvent) => {
-    audio(); // unlock sound inside the touch
+    unlockAudio(); // unlock sound inside the touch
     drag.current = { x: e.clientX, y: e.clientY, moved: false };
     try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* ignore */ }
   };
