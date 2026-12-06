@@ -103,6 +103,12 @@
   background: linear-gradient(120deg, #3b82f6, #a855f7 35%, #f472b6 60%, #14b8a6);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .55; }
 
+@layer base {
+  /* iOS Safari: native date/time boxes ignore width and centre their text; keep them inside their column. */
+  input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; text-align: left; }
+  input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+}
+
 @layer utilities {
   /* A row that wraps on larger screens but becomes one swipeable line on phones (filters, goal cards). */
   .scroll-row { display: flex; }

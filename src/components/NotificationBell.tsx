@@ -1,4 +1,4 @@
-import { pmName } from "@/lib/types";
+import { pmName, pmLabel } from "@/lib/types";
 import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { Bell, Check, CheckCheck, X } from "lucide-react";
@@ -43,7 +43,7 @@ export function NotificationsDialog({ open, onOpenChange }: { open: boolean; onO
   const { autopays, runs, expenses, methods } = useData();
   const pending = usePending();
   const [busy, setBusy] = useState<string | null>(null);
-  const methodName = (id: string | null) => { const m = methods.rows.find((x) => x.id === id); return m ? `${pmName(m)}${m.last4 ? ` ••${m.last4}` : ""}` : "no account set"; };
+  const methodName = (id: string | null) => { const m = methods.rows.find((x) => x.id === id); return m ? pmLabel(m) : "no account set"; };
 
   const act = async (key: string, fn: () => Promise<unknown>) => {
     if (busy) return;

@@ -16,7 +16,7 @@ import { MethodDialog, kindIcon, type MethodGroup } from "@/components/PaymentMe
 import { accountBalance, nextDue, useCategories } from "@/lib/autopay";
 import { useData } from "@/lib/data";
 import { today } from "@/lib/period";
-import { EXPENSE_CATEGORIES, PAYMENT_KINDS, PALE_COLORS, isCard, type Autopay, type PaymentMethod, pmName } from "@/lib/types";
+import { EXPENSE_CATEGORIES, PAYMENT_KINDS, PALE_COLORS, isCard, type Autopay, type PaymentMethod, pmName, pmLabel } from "@/lib/types";
 import { cn, money } from "@/lib/utils";
 
 const ink = "#1f2937"; // pale tiles always use dark text, in light and dark mode
@@ -227,7 +227,7 @@ function AutopayTab() {
                 <span className="grid h-9 w-9 place-items-center rounded-full" style={{ background: m?.color ?? "hsl(var(--muted))", color: ink }}><Repeat className="h-4 w-4" /></span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{a.name}</p>
-                  <p className="text-xs text-muted-foreground">{ordinal(a.day_of_month)} of every month · {m ? `${pmName(m)}${m.last4 ? ` ••${m.last4}` : ""}` : "no account"}{a.is_active && ` · next ${format(parseISO(nextDue(a)), "d MMM")}`}</p>
+                  <p className="text-xs text-muted-foreground">{ordinal(a.day_of_month)} of every month · {m ? pmLabel(m) : "no account"}{a.is_active && ` · next ${format(parseISO(nextDue(a)), "d MMM")}`}</p>
                 </div>
                 <span className="text-sm font-semibold tabular-nums">{money(a.amount)}</span>
                 <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => autopays.update(a.id, { is_active: !a.is_active })}>{a.is_active ? "Pause" : "Resume"}</Button>
@@ -247,7 +247,7 @@ function AutopayTab() {
               <Field label="Debited from">
                 <Select value={edit.method_id ?? ""} onValueChange={(v) => setEdit({ ...edit, method_id: v })}>
                   <SelectTrigger><SelectValue placeholder="Choose a card or account…" /></SelectTrigger>
-                  <SelectContent>{active.map((m) => <SelectItem key={m.id} value={m.id}>{pmName(m)}{m.last4 ? ` ••${m.last4}` : ""}</SelectItem>)}</SelectContent>
+                  <SelectContent>{active.map((m) => <SelectItem key={m.id} value={m.id}>{pmLabel(m)}</SelectItem>)}</SelectContent>
                 </Select>
               </Field>
             </div>

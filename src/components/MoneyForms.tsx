@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DatePill } from "@/components/DateTime";
 import { format } from "date-fns";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,9 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Field, useBusy } from "@/components/common";
 import { useData } from "@/lib/data";
 import { today } from "@/lib/period";
-import { isCard, type PaymentMethod, pmName } from "@/lib/types";
+import { isCard, type PaymentMethod, pmName, pmLabel } from "@/lib/types";
 
-const label = (m: PaymentMethod) => `${pmName(m)}${m.last4 ? ` ••${m.last4}` : ""}`;
+const label = (m: PaymentMethod) => pmLabel(m);
 
 /** Accounts money can sit in: everything that is not a card. */
 function useAccounts() {
@@ -44,7 +45,7 @@ export function IncomeForm({ defaultDate, onDone }: { defaultDate?: string; onDo
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Amount (₹)"><Input autoFocus type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(k) => k.key === "Enter" && save()} /></Field>
-        <Field label="Date"><Input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
+        <Field label="Date" className="min-w-0"><DatePill value={date} onChange={setDate} /></Field>
         <Field label="Credited to" className="sm:col-span-2">
           <Select value={id} onValueChange={setAcc}>
             <SelectTrigger><SelectValue placeholder="Choose an account" /></SelectTrigger>
@@ -95,7 +96,7 @@ export function TransferForm({ defaultDate, onDone }: { defaultDate?: string; on
           </Select>
         </Field>
         <Field label="Amount (₹)"><Input autoFocus type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(k) => k.key === "Enter" && save()} /></Field>
-        <Field label="Date"><Input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
+        <Field label="Date" className="min-w-0"><DatePill value={date} onChange={setDate} /></Field>
         <Field label="Note (optional)" className="sm:col-span-2"><Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Moved to savings, ATM cash" onKeyDown={(k) => k.key === "Enter" && save()} /></Field>
         {Number(amount) > 0 && (
           <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground sm:col-span-2">

@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer,
 import { CalendarDays, Pencil, Repeat, Plus, Search, Settings, Wallet, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ExpenseCalendar } from "@/components/ExpenseCalendar";
+import { DateTimeField } from "@/components/DateTime";
 import { kindIcon } from "@/components/PaymentMethods";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCategories } from "@/lib/autopay";
@@ -22,7 +23,7 @@ import { ordinal } from "@/components/AutopayForm";
 import { IncomeForm, TransferForm } from "@/components/MoneyForms";
 import { MoneyMovements } from "@/components/MoneyMovements";
 import { BankBalances } from "@/components/BankBalances";
-import { KIND_TO_TYPE, PAY_TYPES, normType, pmDetail, type Expense, pmName } from "@/lib/types";
+import { KIND_TO_TYPE, PAY_TYPES, normType, pmDetail, type Expense, pmName, pmLabel } from "@/lib/types";
 import { cn, money, compact } from "@/lib/utils";
 
 const fmtTime = (t: string) => format(parseISO(`2000-01-01T${t}`), "h:mm a");
@@ -84,11 +85,8 @@ export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { op
             <Input autoFocus type="number" inputMode="decimal" value={e.amount || ""} onChange={(x) => set({ amount: Number(x.target.value) })}
               onKeyDown={(k) => k.key === "Enter" && save()} />
           </Field>
-          <Field label="Date & time">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-1.5">
-              <Input type="date" className="min-w-0" value={e.spent_on} onChange={(x) => set({ spent_on: x.target.value })} aria-label="Date" />
-              <Input type="time" className="w-[7.5rem]" value={e.spent_time ?? ""} onChange={(x) => set({ spent_time: x.target.value || null })} aria-label="Time" />
-            </div>
+          <Field label="Date & time" className="min-w-0">
+            <DateTimeField date={e.spent_on ?? ""} time={e.spent_time} onDate={(d) => set({ spent_on: d })} onTime={(t) => set({ spent_time: t })} />
           </Field>
           <Field label="Category">
             <Select value={e.category} onValueChange={(c) => set({ category: c })}>
@@ -431,7 +429,7 @@ export default function ExpensesPage() {
                       const badge = <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium">{typeOf(e)}</span>;
                       if (!m) return <span className="inline-flex items-center gap-1.5">{badge}</span>;
                       const Icon = kindIcon(m.kind);
-                      return <span className="inline-flex items-center gap-1.5" title={pmDetail(m)}><Icon className="h-3.5 w-3.5" />{pmName(m)}{m.last4 && <span className="text-xs tabular-nums opacity-70">••{m.last4}</span>}{badge}</span>;
+                      return <span className="inline-flex items-center gap-1.5" title={pmDetail(m)}><Icon className="h-3.5 w-3.5" />{pmLabel(m)}{badge}</span>;
                     })()}
                   </TableCell>
                   <TableCell className="text-right font-medium tabular-nums">{money(e.amount)}</TableCell>

@@ -8,7 +8,7 @@ import { ColorPicker, Field, useBusy } from "@/components/common";
 import { accountBalance } from "@/lib/autopay";
 import { useData } from "@/lib/data";
 import { today } from "@/lib/period";
-import { ACCOUNT_KINDS, PALE_COLORS, PAYMENT_KINDS, type PaymentKind, type PaymentMethod, pmName } from "@/lib/types";
+import { ACCOUNT_KINDS, PALE_COLORS, PAYMENT_KINDS, type PaymentKind, type PaymentMethod, pmLabel } from "@/lib/types";
 
 export const kindIcon = (k: PaymentKind) =>
   k === "credit_card" || k === "debit_card" ? CreditCard : k === "upi" ? Smartphone : k === "net_banking" || k === "bank_account" ? Landmark : k === "cash" ? Banknote : Wallet;
@@ -108,7 +108,7 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">Not linked</SelectItem>
-                  {banks.map((b) => <SelectItem key={b.id} value={b.id}>{pmName(b)}{b.last4 ? ` ••${b.last4}` : ""}</SelectItem>)}
+                  {banks.map((b) => <SelectItem key={b.id} value={b.id}>{pmLabel(b)}</SelectItem>)}
                 </SelectContent>
               </Select>
               <p className="mt-1 text-xs text-muted-foreground">Spending here reduces that account's balance.</p>

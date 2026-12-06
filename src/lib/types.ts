@@ -158,3 +158,9 @@ export interface WeeklyReview {
   status: "on_track" | "partial" | "missed" | null; notes: string | null;
 }
 export interface PlanSettings { id: string; goals: string[] }
+
+/** Name plus "••1234", without repeating the digits when the name already ends with them. */
+export const pmLabel = (m: Parameters<typeof pmName>[0]) => {
+  const n = pmName(m);
+  return m.last4 && !n.includes(`••${m.last4}`) ? `${n} ••${m.last4}` : n;
+};
