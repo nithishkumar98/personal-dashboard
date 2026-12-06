@@ -65,7 +65,7 @@ export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { op
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto">
+      <DialogContent className="sm:max-h-[92vh]">
         <DialogHeader><DialogTitle>{initial ? "Edit expense" : "Add transaction"}</DialogTitle></DialogHeader>
         {!initial && (
           <Tabs value={mode} onValueChange={(v) => setMode(v as typeof mode)}>

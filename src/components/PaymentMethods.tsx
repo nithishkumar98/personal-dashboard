@@ -74,7 +74,7 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{initial ? `Edit ${word}` : `Add ${word}`}</DialogTitle>
           <DialogDescription>Only the last 4 digits are stored, never the full number.</DialogDescription>
