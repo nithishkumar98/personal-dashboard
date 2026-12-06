@@ -8,7 +8,7 @@ import { ColorPicker, Field, useBusy } from "@/components/common";
 import { accountBalance } from "@/lib/autopay";
 import { useData } from "@/lib/data";
 import { today } from "@/lib/period";
-import { ACCOUNT_KINDS, PALE_COLORS, PAYMENT_KINDS, type PaymentKind, type PaymentMethod } from "@/lib/types";
+import { ACCOUNT_KINDS, PALE_COLORS, PAYMENT_KINDS, type PaymentKind, type PaymentMethod, pmName } from "@/lib/types";
 
 export const kindIcon = (k: PaymentKind) =>
   k === "credit_card" || k === "debit_card" ? CreditCard : k === "upi" ? Smartphone : k === "net_banking" || k === "bank_account" ? Landmark : k === "cash" ? Banknote : Wallet;
@@ -45,10 +45,6 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
   const offerCash = !initial && !isCardGroup && !hasCash && form.kind !== "cash";
   const [makeCash, setMakeCash] = useState(true);
   const valid = !last4Bad;
-  const autoAlias = () => {
-    const label = PAYMENT_KINDS.find((k) => k.value === form.kind)?.label ?? "Account";
-    return [form.bank_name?.trim(), form.card_name?.trim() || label].filter(Boolean).join(" ") + (form.last4 ? ` ••${form.last4}` : "");
-  };
 
   const saveRaw = async () => {
     if (!valid) return;
@@ -61,7 +57,7 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
     const bal = balanceText.trim() === "" ? null : Number(balanceText);
     const balanceChanged = !initial || bal !== currentBal;
     const row: Partial<PaymentMethod> = {
-      kind: form.kind, alias: form.alias?.trim() || autoAlias(), is_active: form.is_active ?? true, color: form.color ?? null,
+      kind: form.kind, alias: form.alias?.trim() ?? "", is_active: form.is_active ?? true, color: form.color ?? null,
       bank_name: form.bank_name?.trim() || null, last4: form.last4 || null,
       linked_id: LINKABLE.includes(form.kind as PaymentKind) ? form.linked_id ?? null : null,
       card_name: isCardGroup ? form.card_name?.trim() || null : null,
@@ -103,7 +99,7 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
             </Field>
           )}
           <Field label="Alias (optional, what you call it)" className="col-span-2">
-            <Input autoFocus value={form.alias ?? ""} onChange={(e) => set({ alias: e.target.value })} placeholder={isCardGroup ? "e.g. Daily card" : "e.g. Salary account (auto-named if blank)"} />
+            <Input autoFocus value={form.alias ?? ""} onChange={(e) => set({ alias: e.target.value })} placeholder={isCardGroup ? "e.g. Daily card" : "e.g. Salary account (optional)"} />
           </Field>
           <Field label="Bank name"><Input value={form.bank_name ?? ""} onChange={(e) => set({ bank_name: e.target.value })} placeholder="e.g. HDFC Bank" /></Field>
           {LINKABLE.includes(form.kind as PaymentKind) && (
@@ -112,7 +108,7 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">Not linked</SelectItem>
-                  {banks.map((b) => <SelectItem key={b.id} value={b.id}>{b.alias}{b.last4 ? ` ••${b.last4}` : ""}</SelectItem>)}
+                  {banks.map((b) => <SelectItem key={b.id} value={b.id}>{pmName(b)}{b.last4 ? ` ••${b.last4}` : ""}</SelectItem>)}
                 </SelectContent>
               </Select>
               <p className="mt-1 text-xs text-muted-foreground">Spending here reduces that account's balance.</p>

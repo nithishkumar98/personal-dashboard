@@ -14,7 +14,7 @@ import { MethodDialog, kindIcon, type MethodGroup } from "@/components/PaymentMe
 import { accountBalance, nextDue, useCategories } from "@/lib/autopay";
 import { useData } from "@/lib/data";
 import { today } from "@/lib/period";
-import { EXPENSE_CATEGORIES, PAYMENT_KINDS, PALE_COLORS, isCard, type Autopay, type PaymentMethod } from "@/lib/types";
+import { EXPENSE_CATEGORIES, PAYMENT_KINDS, PALE_COLORS, isCard, type Autopay, type PaymentMethod, pmName } from "@/lib/types";
 import { cn, money } from "@/lib/utils";
 
 const ink = "#1f2937"; // pale tiles always use dark text, in light and dark mode
@@ -32,7 +32,7 @@ function MethodTile({ m, onEdit, onTopup }: { m: PaymentMethod; onEdit: () => vo
       <div className="flex items-start gap-2">
         <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/60"><Icon className="h-4 w-4" /></span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{m.alias}</p>
+          <p className="truncate text-sm font-semibold">{pmName(m)}</p>
           <p className="truncate text-xs opacity-70">{PAYMENT_KINDS.find((k) => k.value === m.kind)?.label}{m.bank_name ? ` · ${m.bank_name}` : ""}{m.card_name ? ` · ${m.card_name}` : ""}</p>
         </div>
         {!m.is_active && <Badge variant="outline" className="bg-white/60">Archived</Badge>}
@@ -56,7 +56,7 @@ function MethodTile({ m, onEdit, onTopup }: { m: PaymentMethod; onEdit: () => vo
           {nAuto > 0 && <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] opacity-80"><Repeat className="h-3 w-3" />{nAuto} auto-pay{nAuto > 1 ? "s" : ""}</p>}
         </div>
         <div className="flex items-center gap-0.5 rounded-xl bg-white/55 p-0.5 text-black">
-          <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Edit ${m.alias}`} onClick={onEdit}><Pencil /></Button>
+          <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Edit ${pmName(m)}`} onClick={onEdit}><Pencil /></Button>
           <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => methods.update(m.id, { is_active: !m.is_active })}>{m.is_active ? "Archive" : "Restore"}</Button>
           <DeleteButton onConfirm={() => methods.remove(m.id)} />
         </div>
@@ -81,7 +81,7 @@ function TopupDialog({ method, onClose }: { method: PaymentMethod | null; onClos
   return (
     <Dialog open={!!method} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-sm">
-        <DialogHeader><DialogTitle>Add money to {method?.alias}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Add money to {method ? pmName(method) : ""}</DialogTitle></DialogHeader>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Amount (₹)"><Input autoFocus type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(k) => k.key === "Enter" && save()} /></Field>
           <Field label="Date"><Input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
@@ -225,7 +225,7 @@ function AutopayTab() {
                 <span className="grid h-9 w-9 place-items-center rounded-full" style={{ background: m?.color ?? "hsl(var(--muted))", color: ink }}><Repeat className="h-4 w-4" /></span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{a.name}</p>
-                  <p className="text-xs text-muted-foreground">{ordinal(a.day_of_month)} of every month · {m ? `${m.alias}${m.last4 ? ` ••${m.last4}` : ""}` : "no account"}{a.is_active && ` · next ${format(parseISO(nextDue(a)), "d MMM")}`}</p>
+                  <p className="text-xs text-muted-foreground">{ordinal(a.day_of_month)} of every month · {m ? `${pmName(m)}${m.last4 ? ` ••${m.last4}` : ""}` : "no account"}{a.is_active && ` · next ${format(parseISO(nextDue(a)), "d MMM")}`}</p>
                 </div>
                 <span className="text-sm font-semibold tabular-nums">{money(a.amount)}</span>
                 <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => autopays.update(a.id, { is_active: !a.is_active })}>{a.is_active ? "Pause" : "Resume"}</Button>
@@ -245,7 +245,7 @@ function AutopayTab() {
               <Field label="Debited from">
                 <Select value={edit.method_id ?? ""} onValueChange={(v) => setEdit({ ...edit, method_id: v })}>
                   <SelectTrigger><SelectValue placeholder="Choose a card or account…" /></SelectTrigger>
-                  <SelectContent>{active.map((m) => <SelectItem key={m.id} value={m.id}>{m.alias}{m.last4 ? ` ••${m.last4}` : ""}</SelectItem>)}</SelectContent>
+                  <SelectContent>{active.map((m) => <SelectItem key={m.id} value={m.id}>{pmName(m)}{m.last4 ? ` ••${m.last4}` : ""}</SelectItem>)}</SelectContent>
                 </Select>
               </Field>
             </div>

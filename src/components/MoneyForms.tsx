@@ -8,9 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Field, useBusy } from "@/components/common";
 import { useData } from "@/lib/data";
 import { today } from "@/lib/period";
-import { isCard, type PaymentMethod } from "@/lib/types";
+import { isCard, type PaymentMethod, pmName } from "@/lib/types";
 
-const label = (m: PaymentMethod) => `${m.alias}${m.last4 ? ` ••${m.last4}` : ""}`;
+const label = (m: PaymentMethod) => `${pmName(m)}${m.last4 ? ` ••${m.last4}` : ""}`;
 
 /** Accounts money can sit in: everything that is not a card. */
 function useAccounts() {
@@ -99,7 +99,7 @@ export function TransferForm({ defaultDate, onDone }: { defaultDate?: string; on
         <Field label="Note (optional)" className="sm:col-span-2"><Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Moved to savings, ATM cash" onKeyDown={(k) => k.key === "Enter" && save()} /></Field>
         {Number(amount) > 0 && (
           <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground sm:col-span-2">
-            Balance of <b className="text-foreground">{accounts.find((a) => a.id === f)?.alias}</b> goes down and <b className="text-foreground">{accounts.find((a) => a.id === t)?.alias}</b> goes up <ArrowRight className="h-3 w-3" /> by ₹{Number(amount).toLocaleString("en-IN")}.
+            Balance of <b className="text-foreground">{pmName(accounts.find((a) => a.id === f)!)}</b> goes down and <b className="text-foreground">{pmName(accounts.find((a) => a.id === t)!)}</b> goes up <ArrowRight className="h-3 w-3" /> by ₹{Number(amount).toLocaleString("en-IN")}.
           </p>
         )}
       </div>

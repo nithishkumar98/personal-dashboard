@@ -1,3 +1,4 @@
+import { pmName } from "@/lib/types";
 import { useMemo } from "react";
 import { ArrowLeftRight, ArrowDownLeft } from "lucide-react";
 import { DeleteButton, Section } from "@/components/common";
@@ -9,7 +10,7 @@ import { money } from "@/lib/utils";
 /** Income and self-transfers in the selected range. They are not counted as spending. */
 export function MoneyMovements({ from, to }: { from: string; to: string }) {
   const { topups, transfers, methods } = useData();
-  const name = (id: string) => methods.rows.find((m) => m.id === id)?.alias ?? "Deleted account";
+  const name = (id: string) => { const m = methods.rows.find((x) => x.id === id); return m ? pmName(m) : "Deleted account"; };
   const rows = useMemo(() => [
     ...topups.rows.filter((t) => inRange(t.added_on, from, to)).map((t) => ({ id: t.id, kind: "income" as const, date: t.added_on, amount: t.amount, text: `${t.note ? `${t.note} → ` : ""}${name(t.method_id)}`, remove: () => topups.remove(t.id) })),
     ...transfers.rows.filter((t) => inRange(t.transfer_date, from, to)).map((t) => ({ id: t.id, kind: "transfer" as const, date: t.transfer_date, amount: t.amount, text: `${name(t.from_id)} → ${name(t.to_id)}${t.note ? ` · ${t.note}` : ""}`, remove: () => transfers.remove(t.id) })),

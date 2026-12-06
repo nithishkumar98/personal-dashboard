@@ -22,7 +22,7 @@ import { ordinal } from "@/components/AutopayForm";
 import { IncomeForm, TransferForm } from "@/components/MoneyForms";
 import { MoneyMovements } from "@/components/MoneyMovements";
 import { BankBalances } from "@/components/BankBalances";
-import { KIND_TO_TYPE, PAY_TYPES, normType, pmDetail, type Expense } from "@/lib/types";
+import { KIND_TO_TYPE, PAY_TYPES, normType, pmDetail, type Expense, pmName } from "@/lib/types";
 import { cn, money, compact } from "@/lib/utils";
 
 const fmtTime = (t: string) => format(parseISO(`2000-01-01T${t}`), "h:mm a");
@@ -102,13 +102,13 @@ export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { op
                 if (v === "manage") { onOpenChange(false); navigate("/settings?tab=cards"); return; }
                 if (v === "none") { set({ payment_method_id: null, payment_method: curType }); return; }
                 const m = methods.rows.find((x) => x.id === v.slice(3));
-                if (m) set({ payment_method_id: m.id, payment_method: m.alias, payment_type: KIND_TO_TYPE[m.kind] ?? (curType === "Cash" || curType === "Credit card" ? "UPI" : curType) });
+                if (m) set({ payment_method_id: m.id, payment_method: pmName(m), payment_type: KIND_TO_TYPE[m.kind] ?? (curType === "Cash" || curType === "Credit card" ? "UPI" : curType) });
               }}>
               <SelectTrigger className="w-full [&>span]:truncate [&>span]:text-left"><SelectValue placeholder="Choose…" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Not specified</SelectItem>
                 {methods.rows.filter((m) => m.is_active || m.id === e.payment_method_id).map((m) => (
-                  <SelectItem key={m.id} value={`pm:${m.id}`}>{m.alias}{pmDetail(m) ? ` · ${pmDetail(m)}` : ""}</SelectItem>
+                  <SelectItem key={m.id} value={`pm:${m.id}`}>{pmName(m)}{pmDetail(m) ? ` · ${pmDetail(m)}` : ""}</SelectItem>
                 ))}
                 <SelectItem value="manage">⚙ Add or manage cards & accounts…</SelectItem>
               </SelectContent>
@@ -203,7 +203,7 @@ export default function ExpensesPage() {
     const m = new Map<string, { label: string; detail: string; value: number; count: number }>();
     filtered.forEach((e) => {
       const k = pmKey(e), pm = e.payment_method_id ? methodById.get(e.payment_method_id) : undefined;
-      const cur = m.get(k) ?? { label: pm?.alias ?? e.payment_method ?? "Other", detail: pm ? pmDetail(pm) : "", value: 0, count: 0 };
+      const cur = m.get(k) ?? { label: (pm ? pmName(pm) : undefined) ?? e.payment_method ?? "Other", detail: pm ? pmDetail(pm) : "", value: 0, count: 0 };
       cur.value += e.amount; cur.count += 1; m.set(k, cur);
     });
     return [...m.entries()].map(([key, v]) => ({ key, ...v })).sort((a, b) => b.value - a.value);
@@ -269,7 +269,7 @@ export default function ExpensesPage() {
         <MultiFilter label="Payment type" value={types} onChange={setTypes} options={PAY_TYPES.map((t) => ({ value: t, label: t }))} />
         <MultiFilter label="Paid from" value={pms} onChange={setPms} className="min-w-[150px]"
           options={[
-            ...methods.rows.map((m) => ({ value: `pm:${m.id}`, label: m.alias + (m.last4 ? ` ••${m.last4}` : ""), })),
+            ...methods.rows.map((m) => ({ value: `pm:${m.id}`, label: pmName(m).replace(/ ••\d{4}$/, "") + (m.last4 ? ` ••${m.last4}` : ""), })),
           ]} />
         {bankOptions.length > 0 && <MultiFilter label="Bank" value={banks} onChange={setBanks} options={bankOptions.map((b) => ({ value: b, label: b }))} />}
         <div className="flex items-center gap-1">
@@ -398,7 +398,7 @@ export default function ExpensesPage() {
                       const badge = <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium">{typeOf(e)}</span>;
                       if (!m) return <span className="inline-flex items-center gap-1.5">{badge}</span>;
                       const Icon = kindIcon(m.kind);
-                      return <span className="inline-flex items-center gap-1.5" title={pmDetail(m)}><Icon className="h-3.5 w-3.5" />{m.alias}{m.last4 && <span className="text-xs tabular-nums opacity-70">••{m.last4}</span>}{badge}</span>;
+                      return <span className="inline-flex items-center gap-1.5" title={pmDetail(m)}><Icon className="h-3.5 w-3.5" />{pmName(m)}{m.last4 && <span className="text-xs tabular-nums opacity-70">••{m.last4}</span>}{badge}</span>;
                     })()}
                   </TableCell>
                   <TableCell className="text-right font-medium tabular-nums">{money(e.amount)}</TableCell>

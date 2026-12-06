@@ -1,3 +1,4 @@
+import { pmName } from "@/lib/types";
 import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { Bell, Check, CheckCheck, X } from "lucide-react";
@@ -42,7 +43,7 @@ export function NotificationsDialog({ open, onOpenChange }: { open: boolean; onO
   const { autopays, runs, expenses, methods } = useData();
   const pending = usePending();
   const [busy, setBusy] = useState<string | null>(null);
-  const methodName = (id: string | null) => { const m = methods.rows.find((x) => x.id === id); return m ? `${m.alias}${m.last4 ? ` ••${m.last4}` : ""}` : "no account set"; };
+  const methodName = (id: string | null) => { const m = methods.rows.find((x) => x.id === id); return m ? `${pmName(m)}${m.last4 ? ` ••${m.last4}` : ""}` : "no account set"; };
 
   const act = async (key: string, fn: () => Promise<unknown>) => {
     if (busy) return;
@@ -53,7 +54,7 @@ export function NotificationsDialog({ open, onOpenChange }: { open: boolean; onO
     const m = methods.rows.find((x) => x.id === a.autopay.method_id);
     const e = await expenses.insert({
       spent_on: a.due, amount: a.autopay.amount, category: a.autopay.category ?? "Other",
-      payment_method_id: m?.id ?? null, payment_method: m?.alias ?? "Auto-pay", note: `Auto-pay: ${a.autopay.name}`,
+      payment_method_id: m?.id ?? null, payment_method: m ? pmName(m) : "Auto-pay", note: `Auto-pay: ${a.autopay.name}`,
     });
     if (e) await runs.insert({ autopay_id: a.autopay.id, due_date: a.due, status: "confirmed", expense_id: e.id });
   });

@@ -1,3 +1,4 @@
+import { pmName } from "@/lib/types";
 import { useState } from "react";
 import { Eye, EyeOff, Landmark } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -32,7 +33,7 @@ export function BankBalances() {
           <div key={m.id} className="flex items-center gap-3 rounded-xl border p-3" style={{ background: `${m.color ?? "#e5e7eb"}55` }}>
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#1f2937]" style={{ background: m.color ?? "#e5e7eb" }}><Landmark className="h-4 w-4" /></span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{m.alias}</p>
+              <p className="truncate text-sm font-medium">{pmName(m)}</p>
               <p className="truncate text-xs text-muted-foreground">{[m.bank_name, m.last4 && `••${m.last4}`].filter(Boolean).join(" · ") || "Bank account"}</p>
             </div>
             <span className="text-sm font-semibold tabular-nums" aria-label={show ? undefined : "Balance hidden"}>{bal == null ? "—" : mask(money(bal))}</span>

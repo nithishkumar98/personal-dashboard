@@ -58,6 +58,10 @@ export const KIND_TO_TYPE: Record<PaymentKind, string | null> = {
 export const normType = (t: string | null | undefined) => PAY_TYPES.find((x) => x.toLowerCase() === (t ?? "").toLowerCase()) ?? (t ? "Other" : "Other");
 export interface Topup { id: string; method_id: string; amount: number; added_on: string; note: string | null }
 export interface Transfer { id: string; from_id: string; to_id: string; amount: number; transfer_date: string; note: string | null }
+/** Display name: the alias if there is one, otherwise built from bank / card name / type (never stored). */
+export const pmName = (m: { alias?: string | null; kind: PaymentKind; bank_name?: string | null; card_name?: string | null; last4?: string | null }) =>
+  m.alias?.trim() ||
+  ([m.bank_name?.trim(), m.card_name?.trim() || PAYMENT_KINDS.find((k) => k.value === m.kind)?.label].filter(Boolean).join(" ") + (m.last4 ? ` ••${m.last4}` : ""));
 export const CARD_KINDS: PaymentKind[] = ["credit_card", "debit_card"];
 export const ACCOUNT_KINDS: PaymentKind[] = ["bank_account", "wallet", "upi", "net_banking", "cash", "other"];
 export const isCard = (m: { kind: PaymentKind }) => CARD_KINDS.includes(m.kind);
