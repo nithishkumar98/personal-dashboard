@@ -321,7 +321,7 @@ export default function ExpensesPage() {
         <TabsList className="hidden md:inline-flex"><TabsTrigger value="insights">Insights</TabsTrigger><TabsTrigger value="calendar"><CalendarDays className="mr-1.5 h-4 w-4" />Calendar</TabsTrigger></TabsList>
         <TabsContent value="insights" className="mt-2 md:mt-4">
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
-        <Section title="Spending over time" className="lg:col-span-2">
+        <Section title="Spending over time" className="hidden md:block lg:col-span-2">
           <div className="h-64">
             <ResponsiveContainer>
               <BarChart data={daily} margin={{ left: 0, right: 8 }}>
