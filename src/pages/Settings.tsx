@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ColorPicker, DeleteButton, Empty, Field, PageHeader, useBusy } from "@/components/common";
 import { AutopayFields, autopayValid, blankAutopay, ordinal, type AutopayDraft } from "@/components/AutopayForm";
+import { InstallButton } from "@/components/InstallApp";
 import { MethodDialog, kindIcon, type MethodGroup } from "@/components/PaymentMethods";
 import { accountBalance, nextDue, useCategories } from "@/lib/autopay";
 import { useData } from "@/lib/data";
@@ -267,7 +268,9 @@ export default function SettingsPage() {
       <Button variant="ghost" size="sm" className="-ml-2 mb-2 gap-1 text-muted-foreground" onClick={() => (loc.key !== "default" ? navigate(-1) : navigate("/expenses"))}>
         <ArrowLeft /> Back
       </Button>
-      <PageHeader title="Settings" description="Configure the cards, accounts, categories and auto-pays used across your expenses." />
+      <PageHeader title="Settings" description="Configure the cards, accounts, categories and auto-pays used across your expenses.">
+        <InstallButton />
+      </PageHeader>
       <Tabs value={tab} onValueChange={(v) => setSp({ tab: v }, { replace: true })}>
         <TabsList>
           <TabsTrigger value="cards">Cards</TabsTrigger>

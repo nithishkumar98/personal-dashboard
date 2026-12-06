@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { ArcDock } from "@/components/ArcDock";
 import { CommandPalette } from "@/components/CommandPalette";
 import { NAV } from "@/components/nav";
+import { InstallButton } from "@/components/InstallApp";
 import { NotificationBell } from "@/components/NotificationBell";
 import { getOwnerEmail } from "@/components/Auth";
 import { ProfileMenu } from "@/components/ProfileMenu";
@@ -141,6 +142,7 @@ export function Layout() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+            <InstallButton compact className="shrink-0 rounded-xl" />
             <NotificationBell />
             <Button size="icon" variant="outline" className="shrink-0 rounded-xl md:hidden" onClick={() => navigate("/settings")} aria-label="Settings"><Settings /></Button>
             <Button size="icon" variant="outline" className="shrink-0 rounded-xl" onClick={() => setDark(!dark)} aria-label="Toggle theme">
