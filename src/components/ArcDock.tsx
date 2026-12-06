@@ -111,8 +111,6 @@ export function ArcDock() {
   const orbCancel = () => { drag.current = null; hoverRef.current = null; setHover(null); };
 
   const hovIdx = hover !== null && hover >= 0 ? hover : null;
-  const ind = hover === -1 ? { x: 0, y: 0 } : hovIdx !== null ? pos(hovIdx) : onHome ? { x: 0, y: 0 } : pos(activeIdx);
-  const ringHome = hover === -1 || (hover === null && onHome);
   const slot = { bottom: `calc(${PIVOT_Y}px + env(safe-area-inset-bottom))` };
 
   return (
@@ -133,21 +131,10 @@ export function ArcDock() {
           />
         </div>
 
-        {/* moving highlight ring */}
-        <span
-          aria-hidden
-          className="absolute h-[60px] w-[60px] -translate-x-1/2 translate-y-1/2 rounded-full border-2 transition-[left,bottom,width,height,opacity] duration-300 ease-[cubic-bezier(.34,1.56,.64,1)]"
-          style={{
-            left: `calc(50% + ${ind.x}px)`, bottom: `calc(${PIVOT_Y + ind.y}px + env(safe-area-inset-bottom))`,
-            ...(ringHome ? { width: 92, height: 92 } : {}), opacity: open || onHome ? 1 : 0,
-            borderColor: "hsl(var(--brand) / .75)", boxShadow: "0 0 22px hsl(var(--brand) / .45)",
-          }}
-        />
-
         {/* pages on the arc */}
         {others.map((n, i) => {
           const { x, y } = pos(i);
-          const active = i === activeIdx;
+          const active = hovIdx !== null ? i === hovIdx : i === activeIdx && hover === null;
           return (
             <NavLink
               key={n.to} to={n.to} aria-label={n.label} onClick={() => { buzz(10); click(true); }} tabIndex={open ? 0 : -1}

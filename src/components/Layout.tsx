@@ -117,7 +117,7 @@ export function Layout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar */}
-        <header className="glass sticky top-0 z-30 border-b border-border/70 pt-[env(safe-area-inset-top)]">
+        <header className="glass sticky top-0 z-30 border-b border-border/70 pt-[env(safe-area-inset-top)] [@media(display-mode:standalone)]:pt-[calc(env(safe-area-inset-top)+12px)]">
           <div className="mx-auto flex h-16 w-full max-w-[1400px] items-center gap-3 px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-8">
             <div className="min-w-0">
               <div className="text-xs text-muted-foreground">{format(new Date(), "EEEE, d MMMM")}</div>
