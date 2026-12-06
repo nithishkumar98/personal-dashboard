@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ColorPicker, Field, useBusy } from "@/components/common";
+import { accountBalance } from "@/lib/autopay";
 import { useData } from "@/lib/data";
 import { today } from "@/lib/period";
 import { ACCOUNT_KINDS, PALE_COLORS, PAYMENT_KINDS, type PaymentKind, type PaymentMethod } from "@/lib/types";
@@ -19,7 +20,7 @@ export type MethodGroup = "card" | "account";
 export function MethodDialog({ group, initial, open, onOpenChange }: {
   group: MethodGroup; initial?: PaymentMethod | null; open: boolean; onOpenChange: (o: boolean) => void;
 }) {
-  const { methods } = useData();
+  const { methods, expenses, topups } = useData();
   const banks = methods.rows.filter((m) => m.kind === "bank_account" && m.is_active && m.id !== initial?.id);
   const isCardGroup = group === "card";
   const blank = (): Partial<PaymentMethod> => ({
@@ -27,12 +28,14 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
     color: PALE_COLORS[isCardGroup ? 8 : 5], balance: null, credit_limit: null,
   });
   const [form, setForm] = useState<Partial<PaymentMethod>>(blank());
+  // what the account holds right now: stored balance + top-ups - spending since it was set
+  const currentBal = initial ? accountBalance(initial, expenses.rows, methods.rows, topups.rows) : null;
   const [balanceText, setBalanceText] = useState("");
   const [limitText, setLimitText] = useState("");
   useEffect(() => {
     if (!open) return;
     const f = initial ?? blank();
-    setForm(f); setBalanceText(f.balance != null ? String(f.balance) : ""); setLimitText(f.credit_limit != null ? String(f.credit_limit) : "");
+    setForm(f); setBalanceText(initial ? (currentBal != null ? String(currentBal) : "") : f.balance != null ? String(f.balance) : ""); setLimitText(f.credit_limit != null ? String(f.credit_limit) : "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial]);
   const set = (p: Partial<PaymentMethod>) => setForm((f) => ({ ...f, ...p }));
@@ -49,15 +52,22 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
 
   const saveRaw = async () => {
     if (!valid) return;
+    // Shift the stored base by the correction, so the shown balance becomes exactly what was typed
+    // and entries already counted are not counted twice.
+    const adjust = (b: number | null): Partial<PaymentMethod> =>
+      b == null ? { balance: null, balance_as_of: null }
+        : initial?.balance != null && currentBal != null ? { balance: initial.balance + (b - currentBal) }
+        : { balance: b, balance_as_of: today() };
     const bal = balanceText.trim() === "" ? null : Number(balanceText);
-    const balanceChanged = bal !== (initial?.balance ?? null);
+    const balanceChanged = !initial || bal !== currentBal;
     const row: Partial<PaymentMethod> = {
       kind: form.kind, alias: form.alias?.trim() || autoAlias(), is_active: form.is_active ?? true, color: form.color ?? null,
       bank_name: form.bank_name?.trim() || null, last4: form.last4 || null,
       linked_id: LINKABLE.includes(form.kind as PaymentKind) ? form.linked_id ?? null : null,
       card_name: isCardGroup ? form.card_name?.trim() || null : null,
       credit_limit: isCardGroup && limitText.trim() !== "" ? Number(limitText) : null,
-      ...(isCardGroup ? {} : { balance: bal, balance_as_of: bal == null ? null : balanceChanged || !initial?.balance_as_of ? today() : initial.balance_as_of }),
+      // only touch the stored balance when the user actually changed the figure
+      ...(isCardGroup || !balanceChanged ? {} : adjust(bal)),
     };
     if (offerCash && makeCash) await methods.insert({ kind: "cash", alias: "Cash in hand", is_active: true, color: PALE_COLORS[3], balance: 0, balance_as_of: today() });
     if (initial) await methods.update(initial.id, row); else await methods.insert(row);
@@ -123,7 +133,7 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
           ) : (
             <Field label="Current balance (₹)" className="col-span-2">
               <Input type="number" inputMode="decimal" value={balanceText} onChange={(e) => setBalanceText(e.target.value)} placeholder="e.g. 45000" />
-              <p className="mt-1 text-xs text-muted-foreground">Goes down automatically as you log expenses paid from this account.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Goes down as you log expenses from this account and up when you add money. Change it only to correct the figure.</p>
             </Field>
           )}
           {offerCash && (
