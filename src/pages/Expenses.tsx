@@ -22,7 +22,8 @@ import { BankBalances } from "@/components/BankBalances";
 import { KIND_TO_TYPE, PAY_TYPES, normType, pmDetail, type Expense } from "@/lib/types";
 import { cn, money, compact } from "@/lib/utils";
 
-const blank = (): Partial<Expense> => ({ spent_on: today(), amount: 0, category: "Food & Dining", payment_method: "UPI", payment_method_id: null, payment_type: "UPI", note: "" });
+const fmtTime = (t: string) => format(parseISO(`2000-01-01T${t}`), "h:mm a");
+const blank = (): Partial<Expense> => ({ spent_on: today(), amount: 0, category: "Food & Dining", payment_method: "UPI", payment_method_id: null, payment_type: "UPI", spent_time: format(new Date(), "HH:mm"), note: "" });
 
 export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { open: boolean; onOpenChange: (o: boolean) => void; initial?: Expense | null; defaultDate?: string }) {
   const { expenses, methods } = useData();
@@ -51,7 +52,12 @@ export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { op
             <Input autoFocus type="number" inputMode="decimal" value={e.amount || ""} onChange={(x) => set({ amount: Number(x.target.value) })}
               onKeyDown={(k) => k.key === "Enter" && save()} />
           </Field>
-          <Field label="Date"><Input type="date" value={e.spent_on} onChange={(x) => set({ spent_on: x.target.value })} /></Field>
+          <Field label="Date & time">
+            <div className="flex gap-1.5">
+              <Input type="date" className="min-w-0 flex-1" value={e.spent_on} onChange={(x) => set({ spent_on: x.target.value })} aria-label="Date" />
+              <Input type="time" className="w-[104px] shrink-0" value={e.spent_time ?? ""} onChange={(x) => set({ spent_time: x.target.value || null })} aria-label="Time" />
+            </div>
+          </Field>
           <Field label="Category">
             <Select value={e.category} onValueChange={(c) => set({ category: c })}>
               <SelectTrigger><SelectValue /></SelectTrigger>
@@ -130,7 +136,7 @@ export default function ExpensesPage() {
         .filter((e) => !banks.length || banks.includes(methodById.get(e.payment_method_id ?? "")?.bank_name ?? ""))
         .filter((e) => e.amount >= lo && e.amount <= hi)
         .filter((e) => !q || `${e.note ?? ""} ${e.category} ${e.payment_method ?? ""}`.toLowerCase().includes(q.toLowerCase()))
-        .sort((a, b) => b.spent_on.localeCompare(a.spent_on));
+        .sort((a, b) => b.spent_on.localeCompare(a.spent_on) || (b.spent_time ?? "").localeCompare(a.spent_time ?? ""));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [expenses.rows, cats, pms, types, banks, minAmt, maxAmt, q, methodById]
@@ -324,7 +330,7 @@ export default function ExpensesPage() {
             <TableBody>
               {filtered.slice(0, 300).map((e) => (
                 <TableRow key={e.id}>
-                  <TableCell className="whitespace-nowrap">{format(parseISO(e.spent_on), "d MMM yyyy")}</TableCell>
+                  <TableCell className="whitespace-nowrap">{format(parseISO(e.spent_on), "d MMM yyyy")}{e.spent_time && <span className="ml-1.5 text-xs text-muted-foreground">{fmtTime(e.spent_time)}</span>}</TableCell>
                   <TableCell>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-2 w-2 rounded-sm" style={{ background: colorOf(e.category) }} />{e.category}

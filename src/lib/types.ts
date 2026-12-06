@@ -25,6 +25,7 @@ export interface Expense {
   payment_method: string | null;
   payment_method_id?: string | null;
   payment_type?: string | null;
+  spent_time?: string | null;
   note: string | null;
 }
 

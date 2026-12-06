@@ -24,7 +24,7 @@ export function ExpenseCalendar({ expenses, onAdd, onEdit, colorOf }: {
     const m = new Map<string, { total: number; items: Expense[] }>();
     expenses.filter((e) => e.spent_on.startsWith(key)).forEach((e) => {
       const cur = m.get(e.spent_on) ?? { total: 0, items: [] };
-      cur.total += e.amount; cur.items.push(e); m.set(e.spent_on, cur);
+      cur.total += e.amount; cur.items.push(e); cur.items.sort((a, b) => (a.spent_time ?? "").localeCompare(b.spent_time ?? "")); m.set(e.spent_on, cur);
     });
     return m;
   }, [expenses, key]);
@@ -103,7 +103,7 @@ export function ExpenseCalendar({ expenses, onAdd, onEdit, colorOf }: {
                   <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: colorOf(e.category) }} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm">{e.note || e.category}</p>
-                    <p className="truncate text-xs text-muted-foreground">{e.category} · {m ? m.alias : e.payment_method ?? "—"}</p>
+                    <p className="truncate text-xs text-muted-foreground">{e.spent_time ? `${format(parseISO(`2000-01-01T${e.spent_time}`), "h:mm a")} · ` : ""}{e.category} · {m ? m.alias : e.payment_method ?? "—"}</p>
                   </div>
                   <span className="text-sm font-medium tabular-nums">{money(e.amount)}</span>
                   <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" aria-label="Edit expense" onClick={() => onEdit(e)}><Pencil /></Button>
