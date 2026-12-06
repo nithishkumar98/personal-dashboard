@@ -43,7 +43,9 @@ export function ArcDock() {
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 md:hidden" style={{ height: R + PIVOT_Y + 28 }}>
       <div className="relative mx-auto h-full w-full max-w-[420px]" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
         {/* swipe area: the folded bottom strip, or the whole disc when open */}
-        <div className="pointer-events-auto absolute inset-x-0 bottom-0 touch-none" style={{ height: open ? R + PIVOT_Y : PIVOT_Y + 36 }} aria-hidden />
+        {/* it matches the visible disc, so the page still scrolls normally beside it; touching the dock never scrolls the page behind */}
+        <div className="pointer-events-auto absolute bottom-0 left-1/2 -translate-x-1/2 touch-none overscroll-none rounded-t-[999px]"
+          style={{ width: open ? R * 2 : 190, height: open ? R + PIVOT_Y : PIVOT_Y + 36 }} aria-hidden />
         {/* glass half-disc */}
         <div className="absolute left-1/2 -translate-x-1/2 overflow-hidden" style={{ width: R * 2, height: R + PIVOT_Y, bottom: 0 }} aria-hidden>
           <div
@@ -73,7 +75,7 @@ export function ArcDock() {
           return (
             <NavLink
               key={n.to} to={n.to} aria-label={n.label} onClick={buzz} tabIndex={open ? 0 : -1}
-              className={cn("group absolute h-11 w-11 -translate-x-1/2 translate-y-1/2", open ? "pointer-events-auto" : "pointer-events-none")}
+              className={cn("group absolute h-11 w-11 -translate-x-1/2 translate-y-1/2 touch-none", open ? "pointer-events-auto" : "pointer-events-none")}
               style={{
                 left: `calc(50% + ${open ? x : 0}px)`, ...slot,
                 bottom: `calc(${PIVOT_Y + (open ? y : 0)}px + env(safe-area-inset-bottom))`,
@@ -96,7 +98,7 @@ export function ArcDock() {
         <NavLink
           to="/" end aria-label={home.label}
           onClick={(e) => { buzz(); if (onHome) { e.preventDefault(); if (open) window.scrollTo({ top: 0, behavior: "smooth" }); else setOpen(true); } }}
-          className="pointer-events-auto absolute left-1/2 grid h-16 w-16 -translate-x-1/2 translate-y-1/2 place-items-center rounded-full text-white shadow-lift transition-transform duration-200 active:scale-90"
+          className="pointer-events-auto absolute left-1/2 grid h-16 w-16 -translate-x-1/2 translate-y-1/2 touch-none place-items-center rounded-full text-white shadow-lift transition-transform duration-200 active:scale-90"
           style={{ ...slot, background: "linear-gradient(145deg, hsl(var(--brand)), hsl(265 80% 60%) 60%, hsl(330 80% 62%))" }}
         >
           <span className="absolute inset-0 animate-pulse rounded-full opacity-40 blur-md" style={{ background: "inherit" }} aria-hidden />
