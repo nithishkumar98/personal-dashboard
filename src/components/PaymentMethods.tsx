@@ -1,95 +1,129 @@
 import { useEffect, useState } from "react";
-import { CreditCard, Landmark, Pencil, Plus, Smartphone, Wallet, Banknote } from "lucide-react";
+import { Banknote, CreditCard, Landmark, Smartphone, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-import { DeleteButton, Empty, Field, useBusy } from "@/components/common";
+import { ColorPicker, Field, useBusy } from "@/components/common";
+import { AutopayFields, autopayValid, blankAutopay, type AutopayDraft } from "@/components/AutopayForm";
 import { useData } from "@/lib/data";
-import { PAYMENT_KINDS, pmDetail, type PaymentKind, type PaymentMethod } from "@/lib/types";
+import { today } from "@/lib/period";
+import { ACCOUNT_KINDS, PALE_COLORS, PAYMENT_KINDS, type PaymentKind, type PaymentMethod } from "@/lib/types";
 
 export const kindIcon = (k: PaymentKind) =>
-  k === "credit_card" || k === "debit_card" ? CreditCard : k === "upi" ? Smartphone : k === "net_banking" ? Landmark : k === "cash" ? Banknote : Wallet;
+  k === "credit_card" || k === "debit_card" ? CreditCard : k === "upi" ? Smartphone : k === "net_banking" || k === "bank_account" ? Landmark : k === "cash" ? Banknote : Wallet;
 
-const blank = (): Partial<PaymentMethod> => ({ kind: "credit_card", alias: "", bank_name: "", card_name: "", last4: "", is_active: true });
+export type MethodGroup = "card" | "account";
 
-export function PaymentMethodsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { methods } = useData();
-  const [form, setForm] = useState<Partial<PaymentMethod> | null>(null);
-  useEffect(() => { if (!open) setForm(null); }, [open]);
+/** Add / edit a card or an account. Auto-pay is an optional extra step. */
+export function MethodDialog({ group, initial, open, onOpenChange }: {
+  group: MethodGroup; initial?: PaymentMethod | null; open: boolean; onOpenChange: (o: boolean) => void;
+}) {
+  const { methods, autopays } = useData();
+  const isCardGroup = group === "card";
+  const blank = (): Partial<PaymentMethod> => ({
+    kind: isCardGroup ? "credit_card" : "bank_account", alias: "", bank_name: "", card_name: "", last4: "", is_active: true,
+    color: PALE_COLORS[isCardGroup ? 8 : 5], balance: null, credit_limit: null,
+  });
+  const [form, setForm] = useState<Partial<PaymentMethod>>(blank());
+  const [balanceText, setBalanceText] = useState("");
+  const [limitText, setLimitText] = useState("");
+  const [useAuto, setUseAuto] = useState(false);
+  const [auto, setAuto] = useState<AutopayDraft>(blankAutopay());
+  useEffect(() => {
+    if (!open) return;
+    const f = initial ?? blank();
+    setForm(f); setBalanceText(f.balance != null ? String(f.balance) : ""); setLimitText(f.credit_limit != null ? String(f.credit_limit) : "");
+    setUseAuto(false); setAuto(blankAutopay());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initial]);
   const set = (p: Partial<PaymentMethod>) => setForm((f) => ({ ...f, ...p }));
-  const isCard = form?.kind === "credit_card" || form?.kind === "debit_card";
-  const last4Bad = !!form?.last4 && !/^\d{4}$/.test(form.last4);
+  const last4Bad = !!form.last4 && !/^\d{4}$/.test(form.last4);
   const { busy, run } = useBusy();
-  const save = (...a: Parameters<typeof saveRaw>) => run(() => saveRaw(...a));
+  const linked = initial ? autopays.rows.filter((a) => a.method_id === initial.id).length : 0;
+  const valid = !!form.alias?.trim() && !last4Bad && (!useAuto || autopayValid(auto));
+
   const saveRaw = async () => {
-    if (!form || !form.alias?.trim() || last4Bad) return;
-    const row = {
-      kind: form.kind, alias: form.alias.trim(), is_active: form.is_active ?? true,
-      bank_name: form.bank_name?.trim() || null, card_name: isCard ? form.card_name?.trim() || null : null, last4: form.last4 || null,
-    } as Partial<PaymentMethod>;
-    if (form.id) await methods.update(form.id, row); else await methods.insert(row);
-    setForm(null);
+    if (!valid) return;
+    const bal = balanceText.trim() === "" ? null : Number(balanceText);
+    const balanceChanged = bal !== (initial?.balance ?? null);
+    const row: Partial<PaymentMethod> = {
+      kind: form.kind, alias: form.alias!.trim(), is_active: form.is_active ?? true, color: form.color ?? null,
+      bank_name: form.bank_name?.trim() || null, last4: form.last4 || null,
+      card_name: isCardGroup ? form.card_name?.trim() || null : null,
+      credit_limit: isCardGroup && limitText.trim() !== "" ? Number(limitText) : null,
+      ...(isCardGroup ? {} : { balance: bal, balance_as_of: bal == null ? null : balanceChanged || !initial?.balance_as_of ? today() : initial.balance_as_of }),
+    };
+    const saved = initial ? (await methods.update(initial.id, row), initial) : await methods.insert(row);
+    if (useAuto && saved) await autopays.insert({ ...auto, name: auto.name.trim(), method_id: saved.id, is_active: true, start_date: today() });
+    onOpenChange(false);
   };
+  const save = () => run(saveRaw);
+  const word = isCardGroup ? "card" : "account";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Payment methods</DialogTitle>
-          <DialogDescription>Add your cards and accounts once, then pick them when logging an expense. Only the last 4 digits are stored, never the full number.</DialogDescription>
+          <DialogTitle>{initial ? `Edit ${word}` : `Add ${word}`}</DialogTitle>
+          <DialogDescription>Only the last 4 digits are stored, never the full number.</DialogDescription>
         </DialogHeader>
-
-        {form ? (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Type" className="col-span-2">
+        <div className="grid grid-cols-2 gap-3">
+          {isCardGroup ? (
+            <Field label="Card type" className="col-span-2">
               <Select value={form.kind} onValueChange={(v) => set({ kind: v as PaymentKind })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{PAYMENT_KINDS.map((k) => <SelectItem key={k.value} value={k.value}>{k.label}</SelectItem>)}</SelectContent>
+                <SelectContent>
+                  <SelectItem value="credit_card">Credit card</SelectItem>
+                  <SelectItem value="debit_card">Debit card</SelectItem>
+                </SelectContent>
               </Select>
             </Field>
-            <Field label="Alias (what you call it)" className="col-span-2">
-              <Input autoFocus value={form.alias ?? ""} onChange={(e) => set({ alias: e.target.value })} placeholder="e.g. Daily card, Salary account" />
+          ) : (
+            <Field label="Account type" className="col-span-2">
+              <Select value={form.kind} onValueChange={(v) => set({ kind: v as PaymentKind })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>{PAYMENT_KINDS.filter((k) => ACCOUNT_KINDS.includes(k.value)).map((k) => <SelectItem key={k.value} value={k.value}>{k.label}</SelectItem>)}</SelectContent>
+              </Select>
             </Field>
-            <Field label="Bank name"><Input value={form.bank_name ?? ""} onChange={(e) => set({ bank_name: e.target.value })} placeholder="e.g. HDFC Bank" /></Field>
-            <Field label="Last 4 digits">
-              <Input inputMode="numeric" maxLength={4} value={form.last4 ?? ""} aria-invalid={last4Bad}
-                onChange={(e) => set({ last4: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="4821" />
-            </Field>
-            {isCard && (
-              <Field label="Card name" className="col-span-2">
-                <Input value={form.card_name ?? ""} onChange={(e) => set({ card_name: e.target.value })} placeholder="e.g. Regalia, Millennia, Amazon Pay ICICI" />
+          )}
+          <Field label="Alias (what you call it)" className="col-span-2">
+            <Input autoFocus value={form.alias ?? ""} onChange={(e) => set({ alias: e.target.value })} placeholder={isCardGroup ? "e.g. Daily card" : "e.g. Salary account"} />
+          </Field>
+          <Field label="Bank name"><Input value={form.bank_name ?? ""} onChange={(e) => set({ bank_name: e.target.value })} placeholder="e.g. HDFC Bank" /></Field>
+          <Field label={isCardGroup ? "Last 4 digits" : "Account no. last 4"}>
+            <Input inputMode="numeric" maxLength={4} value={form.last4 ?? ""} aria-invalid={last4Bad}
+              onChange={(e) => set({ last4: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="4821" />
+          </Field>
+          {last4Bad && <p className="col-span-2 -mt-1 text-xs text-destructive">Enter exactly 4 digits.</p>}
+          {isCardGroup ? (
+            <>
+              <Field label="Card name"><Input value={form.card_name ?? ""} onChange={(e) => set({ card_name: e.target.value })} placeholder="e.g. Regalia, Millennia" /></Field>
+              <Field label="Credit limit (₹, optional)">
+                <Input type="number" inputMode="decimal" value={limitText} onChange={(e) => setLimitText(e.target.value)} placeholder="200000" />
               </Field>
-            )}
-            {last4Bad && <p className="col-span-2 text-xs text-destructive">Enter exactly 4 digits.</p>}
-            <DialogFooter className="col-span-2 gap-2">
-              <Button variant="outline" onClick={() => setForm(null)}>Cancel</Button>
-              <Button onClick={save} disabled={busy || (!form.alias?.trim() || last4Bad)}>{form.id ? "Save changes" : "Add method"}</Button>
-            </DialogFooter>
+            </>
+          ) : (
+            <Field label="Current balance (₹)" className="col-span-2">
+              <Input type="number" inputMode="decimal" value={balanceText} onChange={(e) => setBalanceText(e.target.value)} placeholder="e.g. 45000" />
+              <p className="mt-1 text-xs text-muted-foreground">Goes down automatically as you log expenses paid from this account.</p>
+            </Field>
+          )}
+          <Field label="Colour" className="col-span-2"><ColorPicker value={form.color} onChange={(c) => set({ color: c })} /></Field>
+
+          <div className="col-span-2 rounded-xl border bg-muted/40 p-3">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+              <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--brand))]" checked={useAuto} onChange={(e) => setUseAuto(e.target.checked)} />
+              Set up an auto-pay <span className="text-xs font-normal text-muted-foreground">(optional)</span>
+            </label>
+            {linked > 0 && !useAuto && <p className="mt-1 text-xs text-muted-foreground">{linked} auto-pay{linked > 1 ? "s" : ""} already linked. Manage them in the Auto-pay tab.</p>}
+            {useAuto && <div className="mt-3"><AutopayFields value={auto} onChange={setAuto} /></div>}
           </div>
-        ) : (
-          <>
-            <div className="max-h-[50vh] space-y-2 overflow-y-auto">
-              {methods.rows.length ? methods.rows.map((m) => {
-                const Icon = kindIcon(m.kind);
-                return (
-                  <div key={m.id} className="flex items-center gap-3 rounded-xl border bg-card/60 p-3">
-                    <span className="grid h-9 w-9 place-items-center rounded-lg bg-muted"><Icon className="h-4 w-4" /></span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 truncate text-sm font-medium">{m.alias}{!m.is_active && <Badge variant="outline">Archived</Badge>}</div>
-                      <div className="text-xs text-muted-foreground">{PAYMENT_KINDS.find((k) => k.value === m.kind)?.label}{pmDetail(m) ? ` · ${pmDetail(m)}` : ""}</div>
-                    </div>
-                    <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" aria-label="Edit" onClick={() => setForm(m)}><Pencil /></Button>
-                    <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => methods.update(m.id, { is_active: !m.is_active })}>{m.is_active ? "Archive" : "Restore"}</Button>
-                    <DeleteButton onConfirm={() => methods.remove(m.id)} />
-                  </div>
-                );
-              }) : <Empty>No saved cards or accounts yet.</Empty>}
-            </div>
-            <DialogFooter><Button onClick={() => setForm(blank())}><Plus /> Add payment method</Button></DialogFooter>
-          </>
-        )}
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={save} disabled={busy || !valid}>{busy ? "Saving…" : initial ? "Save changes" : `Add ${word}`}</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

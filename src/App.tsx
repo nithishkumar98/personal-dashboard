@@ -14,6 +14,7 @@ import KanbanPage from "@/pages/Kanban";
 import DebtPage from "@/pages/Debt";
 import DietPage from "@/pages/Diet";
 import HealthPage from "@/pages/Health";
+import SettingsPage from "@/pages/Settings";
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
                 <Route path="debt" element={<DebtPage />} />
                 <Route path="diet" element={<DietPage />} />
                 <Route path="health" element={<HealthPage />} />
+                <Route path="settings" element={<SettingsPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>

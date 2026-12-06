@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { format } from "date-fns";
-import { ChevronsLeft, ChevronsRight, LayoutDashboard, Moon, Plus, Search, Sun } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, LayoutDashboard, Moon, Plus, Search, Settings, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ArcDock } from "@/components/ArcDock";
 import { CommandPalette } from "@/components/CommandPalette";
 import { NAV } from "@/components/nav";
+import { NotificationBell } from "@/components/NotificationBell";
 import { getOwnerEmail } from "@/components/Auth";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import { BACKEND } from "@/lib/supabase";
@@ -39,7 +40,7 @@ export function Layout() {
   }, []);
   useEffect(() => { document.querySelector("main")?.scrollTo({ top: 0 }); window.scrollTo({ top: 0 }); }, [loc.pathname]);
 
-  const current = NAV.find((n) => (n.to === "/" ? loc.pathname === "/" : loc.pathname.startsWith(n.to))) ?? NAV[0];
+  const current = (loc.pathname.startsWith("/settings") ? { label: "Settings" } : null) ?? NAV.find((n) => (n.to === "/" ? loc.pathname === "/" : loc.pathname.startsWith(n.to))) ?? NAV[0];
   const quickAdd = (to: string) => navigate(to, { state: { quickAdd: true } });
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -92,6 +93,12 @@ export function Layout() {
         </nav>
 
         <div className="space-y-1 p-3">
+          <NotificationBell variant="row" collapsed={collapsed} />
+          <NavLink to="/settings" title={collapsed ? "Settings" : undefined}
+            className={({ isActive }) => cn("flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-all", collapsed && "justify-center px-0",
+              isActive ? "bg-card text-foreground shadow-soft ring-1 ring-border/70" : "text-muted-foreground hover:bg-accent/70 hover:text-foreground")}>
+            <Settings className="h-[18px] w-[18px] shrink-0" />{!collapsed && "Settings"}
+          </NavLink>
           {BACKEND === "artifact-supabase" && !collapsed && (
             <div className="mb-2 rounded-xl border bg-card/70 px-3 py-2.5 text-xs">
               <div className="flex items-center gap-1.5 font-medium">
@@ -134,6 +141,8 @@ export function Layout() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+            <NotificationBell />
+            <Button size="icon" variant="outline" className="shrink-0 rounded-xl md:hidden" onClick={() => navigate("/settings")} aria-label="Settings"><Settings /></Button>
             <Button size="icon" variant="outline" className="shrink-0 rounded-xl" onClick={() => setDark(!dark)} aria-label="Toggle theme">
               {dark ? <Sun /> : <Moon />}
             </Button>

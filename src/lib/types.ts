@@ -27,7 +27,7 @@ export interface Expense {
   note: string | null;
 }
 
-export type PaymentKind = "credit_card" | "debit_card" | "upi" | "net_banking" | "wallet" | "cash" | "other";
+export type PaymentKind = "credit_card" | "debit_card" | "bank_account" | "upi" | "net_banking" | "wallet" | "cash" | "other";
 export interface PaymentMethod {
   id: string;
   kind: PaymentKind;
@@ -36,12 +36,27 @@ export interface PaymentMethod {
   card_name: string | null;
   last4: string | null;
   is_active: boolean;
+  color?: string | null;
+  balance?: number | null;
+  balance_as_of?: string | null;
+  credit_limit?: number | null;
 }
 export const PAYMENT_KINDS: { value: PaymentKind; label: string }[] = [
   { value: "credit_card", label: "Credit card" }, { value: "debit_card", label: "Debit card" },
-  { value: "upi", label: "UPI" }, { value: "net_banking", label: "Net banking" },
+  { value: "bank_account", label: "Bank account" }, { value: "upi", label: "UPI" }, { value: "net_banking", label: "Net banking" },
   { value: "wallet", label: "Wallet" }, { value: "cash", label: "Cash" }, { value: "other", label: "Other" },
 ];
+export const CARD_KINDS: PaymentKind[] = ["credit_card", "debit_card"];
+export const ACCOUNT_KINDS: PaymentKind[] = ["bank_account", "wallet", "upi", "net_banking", "cash", "other"];
+export const isCard = (m: { kind: PaymentKind }) => CARD_KINDS.includes(m.kind);
+export interface ExpenseCategory { id: string; name: string; color: string | null; position: number }
+export interface Autopay {
+  id: string; name: string; amount: number; day_of_month: number; method_id: string | null;
+  category: string | null; start_date: string; is_active: boolean;
+}
+export interface AutopayRun { id: string; autopay_id: string; due_date: string; status: "confirmed" | "skipped"; expense_id: string | null }
+/** Pale palette used for card and account colours. */
+export const PALE_COLORS = ["#fbcfe8", "#fecaca", "#fed7aa", "#fde68a", "#d9f99d", "#a7f3d0", "#a5f3fc", "#bfdbfe", "#c7d2fe", "#e9d5ff"];
 /** "HDFC Regalia ••4821" style detail line. */
 export const pmDetail = (m: PaymentMethod) =>
   [m.bank_name, m.card_name, m.last4 ? `••${m.last4}` : null].filter(Boolean).join(" · ");

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PALE_COLORS } from "@/lib/types";
 import { RANGE_LABELS, presetRange, type RangePreset } from "@/lib/period";
 import { cn } from "@/lib/utils";
 
@@ -278,5 +279,20 @@ export function MultiFilter({ label, options, value, onChange, className }: {
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** Row of round pale swatches. */
+export function ColorPicker({ value, onChange }: { value: string | null | undefined; onChange: (c: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Colour">
+      {PALE_COLORS.map((c) => (
+        <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={`Colour ${c}`} onClick={() => onChange(c)}
+          className={cn("grid h-8 w-8 place-items-center rounded-full border border-black/10 transition-transform hover:scale-110", value === c && "ring-2 ring-foreground ring-offset-2 ring-offset-background")}
+          style={{ background: c }}>
+          {value === c && <Check className="h-4 w-4 text-black/60" strokeWidth={3} />}
+        </button>
+      ))}
+    </div>
   );
 }

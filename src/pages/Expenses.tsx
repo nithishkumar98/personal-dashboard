@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CreditCard, Pencil, Plus, Search, Wallet, X } from "lucide-react";
-import { PaymentMethodsDialog, kindIcon } from "@/components/PaymentMethods";
+import { CalendarDays, Pencil, Plus, Search, Settings, Wallet, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ExpenseCalendar } from "@/components/ExpenseCalendar";
+import { kindIcon } from "@/components/PaymentMethods";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useCategories } from "@/lib/autopay";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -14,16 +18,17 @@ import {
 import { GoalStrip } from "@/components/goals";
 import { useData } from "@/lib/data";
 import { daysBetween, inRange, today } from "@/lib/period";
-import { EXPENSE_CATEGORIES, PAYMENT_METHODS, pmDetail, type Expense } from "@/lib/types";
+import { PAYMENT_METHODS, pmDetail, type Expense } from "@/lib/types";
 import { money, compact } from "@/lib/utils";
 
 const blank = (): Partial<Expense> => ({ spent_on: today(), amount: 0, category: "Food & Dining", payment_method: "UPI", payment_method_id: null, note: "" });
 
-export function ExpenseDialog({ open, onOpenChange, initial }: { open: boolean; onOpenChange: (o: boolean) => void; initial?: Expense | null }) {
+export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { open: boolean; onOpenChange: (o: boolean) => void; initial?: Expense | null; defaultDate?: string }) {
   const { expenses, methods } = useData();
-  const [manage, setManage] = useState(false);
+  const navigate = useNavigate();
+  const cats = useCategories();
   const [e, setE] = useState<Partial<Expense>>(blank());
-  useEffect(() => { if (open) setE(initial ?? blank()); }, [open, initial]);
+  useEffect(() => { if (open) setE(initial ?? { ...blank(), category: cats.list[0] ?? "Other", ...(defaultDate ? { spent_on: defaultDate } : {}) }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open, initial, defaultDate]);
   const set = (p: Partial<Expense>) => setE((x) => ({ ...x, ...p }));
   const { busy, run } = useBusy();
   const save = (...a: Parameters<typeof saveRaw>) => run(() => saveRaw(...a));
@@ -47,13 +52,13 @@ export function ExpenseDialog({ open, onOpenChange, initial }: { open: boolean; 
           <Field label="Category">
             <Select value={e.category} onValueChange={(c) => set({ category: c })}>
               <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>{EXPENSE_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+              <SelectContent>{(cats.list.includes(e.category ?? "") ? cats.list : [...cats.list, e.category!]).filter(Boolean).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
             </Select>
           </Field>
           <Field label="Paid via" className="min-w-0">
             <Select value={e.payment_method_id ? `pm:${e.payment_method_id}` : e.payment_method ? `type:${e.payment_method}` : ""}
               onValueChange={(v) => {
-                if (v === "manage") { setManage(true); return; }
+                if (v === "manage") { onOpenChange(false); navigate("/settings?tab=cards"); return; }
                 if (v.startsWith("pm:")) { const m = methods.rows.find((x) => x.id === v.slice(3)); set({ payment_method_id: m?.id ?? null, payment_method: m?.alias ?? null }); }
                 else set({ payment_method_id: null, payment_method: v.slice(5) });
               }}>
@@ -63,7 +68,7 @@ export function ExpenseDialog({ open, onOpenChange, initial }: { open: boolean; 
                   <SelectItem key={m.id} value={`pm:${m.id}`}>{m.alias}{pmDetail(m) ? ` · ${pmDetail(m)}` : ""}</SelectItem>
                 ))}
                 {PAYMENT_METHODS.map((c) => <SelectItem key={c} value={`type:${c}`}>{c}</SelectItem>)}
-                <SelectItem value="manage">⚙ Manage cards & accounts…</SelectItem>
+                <SelectItem value="manage">⚙ Add or manage cards & accounts…</SelectItem>
               </SelectContent>
             </Select>
           </Field>
@@ -76,14 +81,15 @@ export function ExpenseDialog({ open, onOpenChange, initial }: { open: boolean; 
           <Button onClick={() => save()} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
         </DialogFooter>
       </DialogContent>
-      <PaymentMethodsDialog open={manage} onOpenChange={setManage} />
     </Dialog>
   );
 }
 
 export default function ExpensesPage() {
   const { expenses, methods } = useData();
-  const [manage, setManage] = useState(false);
+  const navigate = useNavigate();
+  const cats_ = useCategories();
+  const [newDate, setNewDate] = useState<string | undefined>();
   const methodById = useMemo(() => new Map(methods.rows.map((m) => [m.id, m])), [methods.rows]);
   const [range, setRange] = useState(initialRange("month"));
   const [cats, setCats] = useState<string[]>([]);
@@ -97,11 +103,10 @@ export default function ExpensesPage() {
   useQuickAdd(() => { setEditing(null); setOpen(true); });
 
   const pmKey = (e: Expense) => (e.payment_method_id ? `pm:${e.payment_method_id}` : e.payment_method ? `type:${e.payment_method}` : "type:Other");
-  const filtered = useMemo(
+  const baseFiltered = useMemo(
     () => {
       const lo = minAmt === "" ? -Infinity : Number(minAmt), hi = maxAmt === "" ? Infinity : Number(maxAmt);
       return expenses.rows
-        .filter((e) => inRange(e.spent_on, range.from, range.to))
         .filter((e) => !cats.length || cats.includes(e.category))
         .filter((e) => !pms.length || pms.includes(pmKey(e)))
         .filter((e) => !banks.length || banks.includes(methodById.get(e.payment_method_id ?? "")?.bank_name ?? ""))
@@ -110,8 +115,9 @@ export default function ExpensesPage() {
         .sort((a, b) => b.spent_on.localeCompare(a.spent_on));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [expenses.rows, range, cats, pms, banks, minAmt, maxAmt, q, methodById]
+    [expenses.rows, cats, pms, banks, minAmt, maxAmt, q, methodById]
   );
+  const filtered = useMemo(() => baseFiltered.filter((e) => inRange(e.spent_on, range.from, range.to)), [baseFiltered, range]);
   const activeFilters = (cats.length ? 1 : 0) + (pms.length ? 1 : 0) + (banks.length ? 1 : 0) + (minAmt !== "" || maxAmt !== "" ? 1 : 0) + (q ? 1 : 0) + (range.preset !== "month" ? 1 : 0);
   const clearAll = () => { setCats([]); setPms([]); setBanks([]); setMinAmt(""); setMaxAmt(""); setQ(""); setRange(initialRange("month")); };
   const bankOptions = [...new Set(methods.rows.map((m) => m.bank_name).filter((b): b is string => !!b))].sort();
@@ -168,14 +174,14 @@ export default function ExpensesPage() {
   return (
     <>
       <PageHeader title="Daily Expenses" description="Track every rupee against your weekly, monthly and yearly budgets.">
-        <Button variant="outline" onClick={() => setManage(true)}><CreditCard /> Cards & accounts</Button>
-        <Button onClick={() => { setEditing(null); setOpen(true); }}><Plus /> Add expense</Button>
+        <Button variant="outline" onClick={() => navigate("/settings?tab=cards")}><Settings /> Configure</Button>
+        <Button onClick={() => { setEditing(null); setNewDate(undefined); setOpen(true); }}><Plus /> Add expense</Button>
       </PageHeader>
       <GoalStrip domain="expense" />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <RangeFilter value={range} onChange={setRange} />
-        <MultiFilter label="Category" value={cats} onChange={setCats} options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: c }))} />
+        <MultiFilter label="Category" value={cats} onChange={setCats} options={cats_.list.map((c) => ({ value: c, label: c }))} />
         <MultiFilter label="Payment method" value={pms} onChange={setPms} className="min-w-[150px]"
           options={[
             ...methods.rows.map((m) => ({ value: `pm:${m.id}`, label: m.alias + (m.last4 ? ` ••${m.last4}` : ""), group: "Saved cards & accounts" })),
@@ -196,7 +202,7 @@ export default function ExpensesPage() {
         )}
       </div>
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Total spent" value={money(total)} icon={<Wallet />} hint={`${filtered.length} transactions`} />
         <StatCard label="Average per day" value={money(total / days)} hint={`over ${days} days`} />
         <StatCard label="Top category" value={byCategory[0]?.name ?? "—"} hint={byCategory[0] ? money(byCategory[0].value) : undefined} />
@@ -204,6 +210,9 @@ export default function ExpensesPage() {
           hint={[...filtered].sort((a, b) => b.amount - a.amount)[0]?.note || undefined} />
       </div>
 
+      <Tabs defaultValue="insights" className="mt-2">
+        <TabsList><TabsTrigger value="insights">Insights</TabsTrigger><TabsTrigger value="calendar"><CalendarDays className="mr-1.5 h-4 w-4" />Calendar</TabsTrigger></TabsList>
+        <TabsContent value="insights" className="mt-4">
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
         <Section title="Spending over time" className="lg:col-span-2">
           <div className="h-64">
@@ -302,8 +311,15 @@ export default function ExpensesPage() {
           </Table>
         ) : <Empty>Nothing matches these filters.</Empty>}
       </Section>
-      <ExpenseDialog open={open} onOpenChange={setOpen} initial={editing} />
-      <PaymentMethodsDialog open={manage} onOpenChange={setManage} />
+        </TabsContent>
+        <TabsContent value="calendar" className="mt-4">
+          <ExpenseCalendar expenses={baseFiltered} colorOf={colorOf}
+            onAdd={(d) => { setEditing(null); setNewDate(d); setOpen(true); }}
+            onEdit={(e) => { setEditing(e); setOpen(true); }} />
+          <p className="mt-2 text-xs text-muted-foreground">The calendar shows every month and respects the category, payment, amount and search filters (not the date range).</p>
+        </TabsContent>
+      </Tabs>
+      <ExpenseDialog open={open} onOpenChange={setOpen} initial={editing} defaultDate={newDate} />
     </>
   );
 }

@@ -6,7 +6,7 @@ import { mcpDb } from "./mcpSupabase";
 
 // Hosted page adapters share one shape; the plain Supabase client is used otherwise.
 const hosted = BACKEND === "artifact" ? artifactDb : BACKEND === "artifact-supabase" ? mcpDb : null;
-import type { MealPlanItem, PlanCheck, PlanSettings, WeeklyReview, PaymentMethod, Expense, Goal, HealthLog, Loan, LoanTxn, Meal, Task } from "./types";
+import type { Autopay, AutopayRun, ExpenseCategory, MealPlanItem, PlanCheck, PlanSettings, WeeklyReview, PaymentMethod, Expense, Goal, HealthLog, Loan, LoanTxn, Meal, Task } from "./types";
 
 type Row = { id: string };
 
@@ -25,7 +25,7 @@ export interface Store<T extends Row> {
 
 const NUMERIC = new Set([
   "amount", "target", "current_manual", "principal", "interest_rate", "emi", "calories", "protein", "carbs", "fat",
-  "weight", "sleep_hours", "water_liters", "position", "kcal", "waist", "walking_min", "day",
+  "balance", "credit_limit", "day_of_month", "weight", "sleep_hours", "water_liters", "position", "kcal", "waist", "walking_min", "day",
 ]);
 function normalise<T>(r: Record<string, unknown>): T {
   for (const k of Object.keys(r)) if (NUMERIC.has(k) && r[k] != null) r[k] = Number(r[k]);
@@ -40,7 +40,10 @@ const DEFAULTS: Record<string, Record<string, unknown>> = {
   meals: { meal_type: "lunch", quantity: null, calories: 0, protein: 0, carbs: 0, fat: 0 },
   goals: { direction: "at_least", current_manual: null, category: null, unit: null, notes: null },
   expenses: { payment_method: null, payment_method_id: null, note: null },
-  payment_methods: { kind: "credit_card", bank_name: null, card_name: null, last4: null, is_active: true },
+  payment_methods: { kind: "credit_card", bank_name: null, card_name: null, last4: null, is_active: true, color: null, balance: null, balance_as_of: null, credit_limit: null },
+  expense_categories: { color: null, position: 0 },
+  autopays: { method_id: null, category: null, is_active: true },
+  autopay_runs: { expense_id: null },
   health_logs: {},
   meal_plan_items: { image: null, kcal: 0, protein: 0 },
   plan_checks: {},
@@ -179,6 +182,9 @@ interface DataCtx {
   goals: Store<Goal>;
   expenses: Store<Expense>;
   methods: Store<PaymentMethod>;
+  categories: Store<ExpenseCategory>;
+  autopays: Store<Autopay>;
+  runs: Store<AutopayRun>;
   planItems: Store<MealPlanItem>;
   checks: Store<PlanCheck>;
   reviews: Store<WeeklyReview>;
@@ -196,6 +202,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const rawExpenses = useTableStore<Expense>("expenses", "spent_on");
   const expenses = rawExpenses;
   const rawMethods = useTableStore<PaymentMethod>("payment_methods", "created_at", true);
+  const categories = useTableStore<ExpenseCategory>("expense_categories", "position", true);
+  const rawAutopays = useTableStore<Autopay>("autopays", "created_at", true);
+  const runs = useTableStore<AutopayRun>("autopay_runs", "due_date");
   const planItems = useTableStore<MealPlanItem>("meal_plan_items", "day", true);
   const checks = useTableStore<PlanCheck>("plan_checks", "check_date");
   const reviews = useTableStore<WeeklyReview>("weekly_reviews", "week_start");
@@ -231,14 +240,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
     remove: async (id) => {
       const ok = await rawMethods.remove(id);
       if (ok && BACKEND === "artifact") for (const e of rawExpenses.rows.filter((x) => x.payment_method_id === id)) await rawExpenses.update(e.id, { payment_method_id: null });
-      else if (ok) void rawExpenses.reload();
+      else if (ok) { void rawExpenses.reload(); void rawAutopays.reload(); }
+      return ok;
+    },
+  };
+  const autopays: Store<Autopay> = {
+    ...rawAutopays,
+    remove: async (id) => {
+      const ok = await rawAutopays.remove(id);
+      if (ok && BACKEND === "artifact") for (const r of runs.rows.filter((x) => x.autopay_id === id)) await runs.remove(r.id);
+      else if (ok) void runs.reload();
       return ok;
     },
   };
   const value = useMemo(
-    () => ({ goals: goalsStore, expenses, methods, planItems, checks, reviews, planSettings, tasks, loans, txns, meals, health }),
+    () => ({ goals: goalsStore, expenses, methods, categories, autopays, runs, planItems, checks, reviews, planSettings, tasks, loans, txns, meals, health }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [goals, expenses, rawMethods, planItems, checks, reviews, planSettings, tasks, rawLoans, txns, meals, health]
+    [goals, expenses, rawMethods, categories, rawAutopays, runs, planItems, checks, reviews, planSettings, tasks, rawLoans, txns, meals, health]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

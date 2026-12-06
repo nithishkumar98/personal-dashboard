@@ -12,7 +12,8 @@ import { DeleteButton, Empty, Field, useBusy } from "@/components/common";
 import { useData } from "@/lib/data";
 import { METRICS, STATE_LABEL, goalProgress, metricsFor, type AllData, type GoalState } from "@/lib/goals";
 import { iso, periodLabel, periodStart } from "@/lib/period";
-import { EXPENSE_CATEGORIES, type Domain, type Goal, type Period } from "@/lib/types";
+import { useCategories } from "@/lib/autopay";
+import { type Domain, type Goal, type Period } from "@/lib/types";
 import { cn, money, num } from "@/lib/utils";
 
 export const DOMAIN_LABEL: Record<Domain, string> = {
@@ -101,6 +102,7 @@ export function GoalDialog({
   open, onOpenChange, initial, defaultDomain = "custom", defaultPeriod = "month",
 }: { open: boolean; onOpenChange: (o: boolean) => void; initial?: Goal | null; defaultDomain?: Domain; defaultPeriod?: Period }) {
   const { goals } = useData();
+  const expenseCats = useCategories().list;
   const [g, setG] = useState<Partial<Goal>>(blankGoal(defaultDomain, defaultPeriod));
   useEffect(() => { if (open) setG(initial ?? blankGoal(defaultDomain, defaultPeriod)); }, [open, initial, defaultDomain, defaultPeriod]);
   const set = (patch: Partial<Goal>) => setG((p) => ({ ...p, ...patch }));
@@ -171,7 +173,7 @@ export function GoalDialog({
             <Field label="Category">
               <Select value={g.category ?? ""} onValueChange={(c) => set({ category: c })}>
                 <SelectTrigger><SelectValue placeholder="Choose category" /></SelectTrigger>
-                <SelectContent>{EXPENSE_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                <SelectContent>{expenseCats.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
               </Select>
             </Field>
           )}
