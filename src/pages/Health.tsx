@@ -48,7 +48,7 @@ function DailyLog({ date, setDate }: { date: string; setDate: (d: string) => voi
           </Field>
         ))}
         <Field label="Mood">
-          <div className="flex gap-1">
+          <div className="flex flex-wrap gap-1">
             {MOODS.map((m, i) => (
               <button key={m} type="button" onClick={() => set({ mood: i + 1 })} aria-label={`Mood ${i + 1}`}
                 className={cn("h-9 w-9 rounded-md border text-lg transition", f.mood === i + 1 ? "border-foreground bg-accent" : "opacity-60 hover:opacity-100")}>

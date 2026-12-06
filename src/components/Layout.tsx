@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { ChevronsLeft, ChevronsRight, LayoutDashboard, Moon, Plus, Search, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ArcDock } from "@/components/ArcDock";
 import { CommandPalette } from "@/components/CommandPalette";
 import { NAV } from "@/components/nav";
 import { getOwnerEmail } from "@/components/Auth";
@@ -110,21 +111,21 @@ export function Layout() {
         {/* Top bar */}
         <header className="glass sticky top-0 z-30 border-b border-border/70">
           <div className="mx-auto flex h-16 w-full max-w-[1400px] items-center gap-3 px-4 md:px-8">
-            <div className="hidden min-w-0 sm:block">
+            <div className="min-w-0">
               <div className="text-xs text-muted-foreground">{format(new Date(), "EEEE, d MMMM")}</div>
               <div className="truncate text-sm font-semibold">{current.label}</div>
             </div>
             <button
               onClick={() => setPalette(true)}
-              className="ml-auto flex h-9 w-full max-w-sm items-center gap-2 rounded-xl border bg-card/70 px-3 text-sm text-muted-foreground shadow-sm transition-colors hover:bg-card sm:w-72"
+              className="ml-auto flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-xl border bg-card/70 text-sm text-muted-foreground shadow-sm transition-colors hover:bg-card sm:w-72 sm:justify-start sm:px-3" aria-label="Search"
             >
               <Search className="h-4 w-4" />
-              <span className="truncate">Search or jump to…</span>
+              <span className="hidden truncate sm:inline">Search or jump to…</span>
               <kbd className="ml-auto hidden rounded-md border bg-muted px-1.5 py-0.5 text-[10px] sm:inline">{isMac ? "⌘" : "Ctrl"} K</kbd>
             </button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="brand" className="rounded-xl"><Plus /><span className="hidden sm:inline">Quick add</span></Button>
+                <Button variant="brand" className="hidden rounded-xl md:inline-flex"><Plus /><span>Quick add</span></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Create new</DropdownMenuLabel>
@@ -138,25 +139,15 @@ export function Layout() {
             </Button>
             {BACKEND === "supabase" && <ProfileMenu />}
           </div>
-          {/* Mobile nav */}
-          <nav className="flex gap-1 overflow-x-auto px-3 pb-2 md:hidden">
-            {NAV.map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => cn(
-                "flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium",
-                isActive ? "bg-card text-foreground shadow-soft ring-1 ring-border/70" : "text-muted-foreground"
-              )}>
-                <Icon className="h-3.5 w-3.5" />{label}
-              </NavLink>
-            ))}
-          </nav>
         </header>
 
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-8 md:py-8">
+        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-[230px] pt-5 md:px-8 md:py-8">
           <div key={loc.pathname} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-500">
             <Outlet />
           </div>
         </main>
       </div>
+      <ArcDock />
       <CommandPalette open={palette} onOpenChange={setPalette} dark={dark} setDark={setDark} />
     </div>
   );

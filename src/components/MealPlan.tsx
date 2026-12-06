@@ -189,6 +189,7 @@ export default function MealPlan() {
   const [goalsText, setGoalsText] = useState("");
   const [loadingStarter, setLoadingStarter] = useState(false);
 
+  const [mDay, setMDay] = useState(() => (new Date().getDay() + 6) % 7);
   const dateOf = (d: number) => iso(addDays(parseISO(weekStart), d));
   const isThisWeek = weekStart === iso(startOfWeek(new Date(), { weekStartsOn: 1 }));
   const lastWeekStart = iso(addDays(parseISO(weekStart), -7));
@@ -302,7 +303,7 @@ export default function MealPlan() {
 
       {/* 7-day plan grid */}
       <Section title="7-Day Meal Plan" action={<span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Check className="h-3.5 w-3.5 text-emerald-500" /> Tick each meal you follow</span>}>
-        <div className="-mx-2 overflow-x-auto px-2 pb-1">
+        <div className="-mx-2 hidden overflow-x-auto px-2 pb-1 md:block">
           <div className="min-w-[940px]">
             <div className="grid grid-cols-[92px_repeat(5,minmax(0,1fr))_52px] gap-2 pb-2 text-center">
               <div />
@@ -361,11 +362,66 @@ export default function MealPlan() {
             </div>
           </div>
         </div>
+
+        {/* phone layout: pick a day, then one card per meal */}
+        <div className="md:hidden">
+          <div className="-mx-1 mb-3 grid grid-cols-7 gap-1">
+            {DAYS.map((_, d) => {
+              const date = dateOf(d), complete = SLOTS.every((s) => isOn(date, `meal:${s.id}`)), sel = d === mDay;
+              return (
+                <button key={d} type="button" onClick={() => setMDay(d)} aria-pressed={sel}
+                  className={cn("relative flex flex-col items-center rounded-xl py-1.5 text-[11px] font-semibold transition-all", sel ? "text-white shadow-soft" : "bg-card/60 text-muted-foreground")}
+                  style={sel ? { background: `linear-gradient(135deg, hsl(${DAY_HUE[d]} 70% 48%), hsl(${DAY_HUE[d] + 30} 70% 42%))` } : undefined}>
+                  {DAY_LABEL[d]}
+                  <span className="text-[10px] font-normal opacity-80">{format(parseISO(date), "d")}</span>
+                  {complete && <Check className={cn("absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full p-0.5 text-white", sel ? "bg-white/30" : "bg-emerald-500")} strokeWidth={3} />}
+                  {date === today() && !sel && <span className="mt-0.5 h-1 w-1 rounded-full bg-emerald-500" />}
+                </button>
+              );
+            })}
+          </div>
+          <div className="space-y-2">
+            {SLOTS.map((s) => {
+              const it = cell(mDay, s.id), date = dateOf(mDay), on = isOn(date, `meal:${s.id}`), img = foodImage(it?.image);
+              return (
+                <div key={s.id} className={cn("flex items-center gap-3 rounded-2xl border bg-white/85 p-2.5 dark:bg-card/80", on && "border-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/30")}>
+                  <div className="grid h-[68px] w-[84px] shrink-0 place-items-center overflow-hidden rounded-xl bg-[#f6fafc]">
+                    {img ? <img src={img} alt={it?.title ?? ""} className="h-full w-full object-contain" /> : <Utensils className="h-5 w-5 text-muted-foreground" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground"><s.icon className="h-3.5 w-3.5 text-emerald-600" />{s.label}<span className="opacity-70">· {s.time}</span></div>
+                    {it ? (
+                      <>
+                        <p className="mt-0.5 text-[13px] leading-snug">{it.title}</p>
+                        <div className="mt-1 flex gap-1 text-[10.5px] font-medium">
+                          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-amber-800">{num(it.kcal)} kcal</span>
+                          <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-violet-800">P {num(it.protein, 1)} g</span>
+                        </div>
+                      </>
+                    ) : <button className="mt-1 text-xs text-muted-foreground underline" onClick={() => setEdit({ day: mDay, slot: s.id })}>+ Add meal</button>}
+                  </div>
+                  {it && (
+                    <div className="flex flex-col items-center gap-2">
+                      <Tick on={on} label={`${DAY_LABEL[mDay]} ${s.label} followed`} onClick={() => toggle(date, `meal:${s.id}`)} />
+                      <button className="text-muted-foreground" aria-label="Edit meal" onClick={() => setEdit({ day: mDay, slot: s.id })}><Pencil className="h-3.5 w-3.5" /></button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-3 flex items-center justify-between rounded-xl bg-muted/60 px-3 py-2 text-xs">
+            <span className="tabular-nums text-muted-foreground">{num(dayTotals(mDay).kcal)} kcal · {num(dayTotals(mDay).protein)} g protein</span>
+            <Button size="sm" variant="outline" className="h-7" onClick={() => toggleDay(dateOf(mDay))}>
+              {SLOTS.every((s) => isOn(dateOf(mDay), `meal:${s.id}`)) ? "Untick all" : "Tick all meals"}
+            </Button>
+          </div>
+        </div>
       </Section>
 
       <div className="grid gap-4 lg:grid-cols-5">
         {/* daily habit tracker */}
-        <Section title="Daily Health Tracker" className="lg:col-span-3">
+        <Section title="Daily Health Tracker" className="min-w-0 lg:col-span-3">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[460px] text-sm">
               <thead>
@@ -395,7 +451,7 @@ export default function MealPlan() {
           </div>
         </Section>
 
-        <div className="space-y-4 lg:col-span-2">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
           {/* weekly progress */}
           <Section title="Weekly Progress">
             <table className="w-full text-sm">

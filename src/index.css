@@ -107,3 +107,10 @@
   .glass { @apply bg-card/55 backdrop-blur-2xl supports-[backdrop-filter]:bg-card/45; }
   .num { font-variant-numeric: tabular-nums; letter-spacing: -0.025em; }
 }
+
+/* Mobile arc dock: frosted half-disc with a soft brand glow */
+.dock-disc {
+  background:
+    radial-gradient(120% 90% at 50% 100%, hsl(var(--brand) / .22), transparent 60%),
+    linear-gradient(180deg, hsl(var(--card) / .9), hsl(var(--card) / .97));
+}
