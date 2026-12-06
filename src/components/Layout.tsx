@@ -152,7 +152,7 @@ export function Layout() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-[230px] pt-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-8 md:py-8">
+        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-[300px] pt-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-8 md:py-8">
           <div key={loc.pathname} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-500">
             <Outlet />
           </div>
