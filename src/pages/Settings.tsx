@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { format, parseISO } from "date-fns";
-import { Pencil, Plus, Repeat } from "lucide-react";
+import { ArrowLeft, Pencil, Plus, PiggyBank, Repeat } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -19,10 +19,10 @@ import { cn, money } from "@/lib/utils";
 
 const ink = "#1f2937"; // pale tiles always use dark text, in light and dark mode
 
-function MethodTile({ m, onEdit }: { m: PaymentMethod; onEdit: () => void }) {
-  const { methods, expenses, autopays } = useData();
+function MethodTile({ m, onEdit, onTopup }: { m: PaymentMethod; onEdit: () => void; onTopup: () => void }) {
+  const { methods, expenses, autopays, topups } = useData();
   const Icon = kindIcon(m.kind), card = isCard(m);
-  const bal = card ? null : accountBalance(m, expenses.rows, methods.rows);
+  const bal = card ? null : accountBalance(m, expenses.rows, methods.rows, topups.rows);
   const monthStart = today().slice(0, 7);
   const used = card ? expenses.rows.filter((e) => e.payment_method_id === m.id && e.spent_on.startsWith(monthStart)).reduce((s, e) => s + e.amount, 0) : 0;
   const nAuto = autopays.rows.filter((a) => a.method_id === m.id && a.is_active).length;
@@ -52,6 +52,7 @@ function MethodTile({ m, onEdit }: { m: PaymentMethod; onEdit: () => void }) {
               <p className="text-base font-semibold tabular-nums">{bal == null ? "—" : money(bal)}</p>
             </>
           )}
+          {!card && <button className="mt-1 inline-flex items-center gap-1 rounded-full bg-white/60 px-2 py-0.5 text-[11px] font-medium text-black hover:bg-white/80" onClick={onTopup}><PiggyBank className="h-3 w-3" />Add money</button>}
           {nAuto > 0 && <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] opacity-80"><Repeat className="h-3 w-3" />{nAuto} auto-pay{nAuto > 1 ? "s" : ""}</p>}
         </div>
         <div className="flex items-center gap-0.5 rounded-xl bg-white/55 p-0.5 text-black">
@@ -64,11 +65,56 @@ function MethodTile({ m, onEdit }: { m: PaymentMethod; onEdit: () => void }) {
   );
 }
 
+function TopupDialog({ method, onClose }: { method: PaymentMethod | null; onClose: () => void }) {
+  const { topups } = useData();
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState(today());
+  const [note, setNote] = useState("");
+  const { busy, run } = useBusy();
+  useEffect(() => { if (method) { setAmount(""); setDate(today()); setNote(""); } }, [method]);
+  const history = method ? topups.rows.filter((t) => t.method_id === method.id).sort((a, b) => b.added_on.localeCompare(a.added_on)).slice(0, 6) : [];
+  const save = () => run(async () => {
+    if (!method || !(Number(amount) > 0)) return;
+    await topups.insert({ method_id: method.id, amount: Number(amount), added_on: date, note: note.trim() || null });
+    onClose();
+  });
+  return (
+    <Dialog open={!!method} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle>Add money to {method?.alias}</DialogTitle></DialogHeader>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Amount (₹)"><Input autoFocus type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(k) => k.key === "Enter" && save()} /></Field>
+          <Field label="Date"><Input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
+          <Field label="Note (optional)" className="col-span-2"><Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Salary, ATM withdrawal, gift" onKeyDown={(k) => k.key === "Enter" && save()} /></Field>
+        </div>
+        {history.length > 0 && (
+          <div>
+            <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Recent top-ups</p>
+            {history.map((t) => (
+              <div key={t.id} className="flex items-center gap-2 py-0.5 text-sm">
+                <span className="w-16 text-xs text-muted-foreground">{format(parseISO(t.added_on), "d MMM")}</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">{t.note}</span>
+                <span className="tabular-nums">+{money(t.amount)}</span>
+                <DeleteButton onConfirm={() => topups.remove(t.id)} />
+              </div>
+            ))}
+          </div>
+        )}
+        <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} disabled={busy || !(Number(amount) > 0)}>{busy ? "Saving…" : "Add money"}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function MethodsTab({ group }: { group: MethodGroup }) {
   const { methods } = useData();
   const [editing, setEditing] = useState<PaymentMethod | null>(null);
   const [open, setOpen] = useState(false);
+  const [topup, setTopup] = useState<PaymentMethod | null>(null);
   const rows = methods.rows.filter((m) => (group === "card" ? isCard(m) : !isCard(m)));
+  const noCash = group === "account" && !methods.rows.some((m) => m.kind === "cash");
+  const { busy, run } = useBusy();
+  const makeCash = () => run(async () => { await methods.insert({ kind: "cash", alias: "Cash in hand", is_active: true, color: PALE_COLORS[3], balance: 0, balance_as_of: today() }); });
   const word = group === "card" ? "card" : "account";
   return (
     <>
@@ -76,10 +122,17 @@ function MethodsTab({ group }: { group: MethodGroup }) {
         <p className="text-sm text-muted-foreground">{group === "card" ? "Credit and debit cards you pay with." : "Bank accounts, wallets, UPI and cash, with their current balance."}</p>
         <Button onClick={() => { setEditing(null); setOpen(true); }}><Plus /> Add {word}</Button>
       </div>
+      {noCash && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-amber-300/70 bg-amber-50/80 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+          <p className="min-w-0 flex-1">You don't have a "Cash in hand" account yet. Add one to track the cash you carry, spend and top up from ATMs.</p>
+          <Button size="sm" variant="outline" disabled={busy} onClick={makeCash}>Create "Cash in hand"</Button>
+        </div>
+      )}
       {rows.length ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{rows.map((m) => <MethodTile key={m.id} m={m} onEdit={() => { setEditing(m); setOpen(true); }} />)}</div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{rows.map((m) => <MethodTile key={m.id} m={m} onEdit={() => { setEditing(m); setOpen(true); }} onTopup={() => setTopup(m)} />)}</div>
       ) : <Empty>No {word}s yet. Add your first one.</Empty>}
       <MethodDialog group={group} initial={editing} open={open} onOpenChange={setOpen} />
+      <TopupDialog method={topup} onClose={() => setTopup(null)} />
     </>
   );
 }
@@ -207,9 +260,14 @@ function AutopayTab() {
 
 export default function SettingsPage() {
   const [sp, setSp] = useSearchParams();
+  const navigate = useNavigate();
+  const loc = useLocation();
   const tab = sp.get("tab") ?? "cards";
   return (
     <>
+      <Button variant="ghost" size="sm" className="-ml-2 mb-2 gap-1 text-muted-foreground" onClick={() => (loc.key !== "default" ? navigate(-1) : navigate("/expenses"))}>
+        <ArrowLeft /> Back
+      </Button>
       <PageHeader title="Settings" description="Configure the cards, accounts, categories and auto-pays used across your expenses." />
       <Tabs value={tab} onValueChange={(v) => setSp({ tab: v }, { replace: true })}>
         <TabsList>

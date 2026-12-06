@@ -43,20 +43,28 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
   const last4Bad = !!form.last4 && !/^\d{4}$/.test(form.last4);
   const { busy, run } = useBusy();
   const linked = initial ? autopays.rows.filter((a) => a.method_id === initial.id).length : 0;
-  const valid = !!form.alias?.trim() && !last4Bad && (!useAuto || autopayValid(auto));
+  const hasCash = methods.rows.some((m) => m.kind === "cash");
+  const offerCash = !initial && !isCardGroup && !hasCash && form.kind !== "cash";
+  const [makeCash, setMakeCash] = useState(true);
+  const valid = !last4Bad && (!useAuto || autopayValid(auto));
+  const autoAlias = () => {
+    const label = PAYMENT_KINDS.find((k) => k.value === form.kind)?.label ?? "Account";
+    return [form.bank_name?.trim(), form.card_name?.trim() || label].filter(Boolean).join(" ") + (form.last4 ? ` ••${form.last4}` : "");
+  };
 
   const saveRaw = async () => {
     if (!valid) return;
     const bal = balanceText.trim() === "" ? null : Number(balanceText);
     const balanceChanged = bal !== (initial?.balance ?? null);
     const row: Partial<PaymentMethod> = {
-      kind: form.kind, alias: form.alias!.trim(), is_active: form.is_active ?? true, color: form.color ?? null,
+      kind: form.kind, alias: form.alias?.trim() || autoAlias(), is_active: form.is_active ?? true, color: form.color ?? null,
       bank_name: form.bank_name?.trim() || null, last4: form.last4 || null,
       linked_id: LINKABLE.includes(form.kind as PaymentKind) ? form.linked_id ?? null : null,
       card_name: isCardGroup ? form.card_name?.trim() || null : null,
       credit_limit: isCardGroup && limitText.trim() !== "" ? Number(limitText) : null,
       ...(isCardGroup ? {} : { balance: bal, balance_as_of: bal == null ? null : balanceChanged || !initial?.balance_as_of ? today() : initial.balance_as_of }),
     };
+    if (offerCash && makeCash) await methods.insert({ kind: "cash", alias: "Cash in hand", is_active: true, color: PALE_COLORS[3], balance: 0, balance_as_of: today() });
     const saved = initial ? (await methods.update(initial.id, row), initial) : await methods.insert(row);
     if (useAuto && saved) await autopays.insert({ ...auto, name: auto.name.trim(), method_id: saved.id, is_active: true, start_date: today() });
     onOpenChange(false);
@@ -90,8 +98,8 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
               </Select>
             </Field>
           )}
-          <Field label="Alias (what you call it)" className="col-span-2">
-            <Input autoFocus value={form.alias ?? ""} onChange={(e) => set({ alias: e.target.value })} placeholder={isCardGroup ? "e.g. Daily card" : "e.g. Salary account"} />
+          <Field label="Alias (optional, what you call it)" className="col-span-2">
+            <Input autoFocus value={form.alias ?? ""} onChange={(e) => set({ alias: e.target.value })} placeholder={isCardGroup ? "e.g. Daily card" : "e.g. Salary account (auto-named if blank)"} />
           </Field>
           <Field label="Bank name"><Input value={form.bank_name ?? ""} onChange={(e) => set({ bank_name: e.target.value })} placeholder="e.g. HDFC Bank" /></Field>
           {LINKABLE.includes(form.kind as PaymentKind) && (
@@ -123,6 +131,16 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
               <Input type="number" inputMode="decimal" value={balanceText} onChange={(e) => setBalanceText(e.target.value)} placeholder="e.g. 45000" />
               <p className="mt-1 text-xs text-muted-foreground">Goes down automatically as you log expenses paid from this account.</p>
             </Field>
+          )}
+          {offerCash && (
+            <div className="col-span-2 rounded-xl border border-amber-300/70 bg-amber-50/80 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+              <p className="font-medium">Don't forget your cash</p>
+              <p className="mt-0.5">Money in your wallet isn't in any bank account. Keep a "Cash in hand" account so cash spending and ATM withdrawals are tracked too.</p>
+              <label className="mt-2 flex cursor-pointer items-center gap-2 font-medium">
+                <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--brand))]" checked={makeCash} onChange={(e) => setMakeCash(e.target.checked)} />
+                Also create a "Cash in hand" account
+              </label>
+            </div>
           )}
           <Field label="Colour" className="col-span-2"><ColorPicker value={form.color} onChange={(c) => set({ color: c })} /></Field>
 

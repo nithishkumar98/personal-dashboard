@@ -55,6 +55,7 @@ export const KIND_TO_TYPE: Record<PaymentKind, string | null> = {
 };
 /** Normalises legacy labels such as "Credit Card" to the current type names. */
 export const normType = (t: string | null | undefined) => PAY_TYPES.find((x) => x.toLowerCase() === (t ?? "").toLowerCase()) ?? (t ? "Other" : "Other");
+export interface Topup { id: string; method_id: string; amount: number; added_on: string; note: string | null }
 export const CARD_KINDS: PaymentKind[] = ["credit_card", "debit_card"];
 export const ACCOUNT_KINDS: PaymentKind[] = ["bank_account", "wallet", "upi", "net_banking", "cash", "other"];
 export const isCard = (m: { kind: PaymentKind }) => CARD_KINDS.includes(m.kind);

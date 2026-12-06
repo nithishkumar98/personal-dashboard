@@ -24,7 +24,7 @@ function mcp(): Promise<Mcp | null> {
   return mcpP;
 }
 
-const TABLES = new Set(["goals", "expenses", "tasks", "loans", "loan_transactions", "meals", "health_logs", "payment_methods", "meal_plan_items", "plan_checks", "weekly_reviews", "plan_settings", "expense_categories", "autopays", "autopay_runs"]);
+const TABLES = new Set(["goals", "expenses", "tasks", "loans", "loan_transactions", "meals", "health_logs", "payment_methods", "meal_plan_items", "plan_checks", "weekly_reviews", "plan_settings", "expense_categories", "autopays", "autopay_runs", "account_topups"]);
 const UUID = /^[0-9a-f-]{36}$/i;
 const COL = /^[a-z_][a-z0-9_]*$/;
 const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;

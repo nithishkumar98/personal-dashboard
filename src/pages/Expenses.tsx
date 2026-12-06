@@ -210,8 +210,7 @@ export default function ExpensesPage() {
         <MultiFilter label="Payment type" value={types} onChange={setTypes} options={PAY_TYPES.map((t) => ({ value: t, label: t }))} />
         <MultiFilter label="Paid from" value={pms} onChange={setPms} className="min-w-[150px]"
           options={[
-            ...methods.rows.map((m) => ({ value: `pm:${m.id}`, label: m.alias + (m.last4 ? ` ••${m.last4}` : ""), group: "Saved cards & accounts" })),
-            ...PAY_TYPES.map((c) => ({ value: `type:${c}`, label: c, group: "Not linked to a saved card" })),
+            ...methods.rows.map((m) => ({ value: `pm:${m.id}`, label: m.alias + (m.last4 ? ` ••${m.last4}` : ""), })),
           ]} />
         {bankOptions.length > 0 && <MultiFilter label="Bank" value={banks} onChange={setBanks} options={bankOptions.map((b) => ({ value: b, label: b }))} />}
         <div className="flex items-center gap-1">
