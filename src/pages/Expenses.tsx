@@ -5,6 +5,8 @@ import { CalendarDays, Pencil, Repeat, Plus, Search, Settings, Wallet, X } from 
 import { useNavigate } from "react-router-dom";
 import { ExpenseCalendar } from "@/components/ExpenseCalendar";
 import { DateTimeField } from "@/components/DateTime";
+import { ChipGroup, FilterGroup, FilterSheet, MobileFilterBar, RangeChips } from "@/components/FilterSheet";
+import { RANGE_LABELS } from "@/lib/period";
 import { kindIcon } from "@/components/PaymentMethods";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCategories } from "@/lib/autopay";
@@ -14,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  ChartTooltip, DeleteButton, ListRow, MultiFilter, RowMenu, useQuickAdd, Empty, Field, PageHeader, RangeFilter, SERIES, Section, StatCard,
+  ChartTooltip, DeleteButton, ListRow, MultiFilter, useQuickAdd, Empty, Field, PageHeader, RangeFilter, SERIES, Section, StatCard,
   axisProps, gridProps, initialRange, useBusy } from "@/components/common";
 import { GoalStrip } from "@/components/goals";
 import { useData } from "@/lib/data";
@@ -106,7 +108,7 @@ export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { op
               <SelectContent>
                 <SelectItem value="none">Not specified</SelectItem>
                 {methods.rows.filter((m) => m.is_active || m.id === e.payment_method_id).map((m) => (
-                  <SelectItem key={m.id} value={`pm:${m.id}`}>{pmName(m)}{pmDetail(m) ? ` · ${pmDetail(m)}` : ""}</SelectItem>
+                  <SelectItem key={m.id} value={`pm:${m.id}`}>{(() => { const extra = m.alias?.trim() ? [m.bank_name, m.card_name].filter(Boolean).join(" · ") : m.card_name; return `${pmLabel(m)}${extra ? ` · ${extra}` : ""}`; })()}</SelectItem>
                 ))}
                 <SelectItem value="manage">⚙ Add or manage cards & accounts…</SelectItem>
               </SelectContent>
@@ -171,6 +173,7 @@ export default function ExpensesPage() {
   const [minAmt, setMinAmt] = useState("");
   const [maxAmt, setMaxAmt] = useState("");
   const [q, setQ] = useState("");
+  const [filterOpen, setFilterOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
   useQuickAdd(() => { setEditing(null); setOpen(true); });
@@ -261,7 +264,42 @@ export default function ExpensesPage() {
       <GoalStrip domain="expense" />
       <BankBalances />
 
-      <div className="scroll-row mb-4 items-center gap-2 sm:flex-wrap">
+      {/* phones: search + Filters sheet */}
+      <MobileFilterBar search={q} onSearch={setQ} placeholder="Search notes, categories" count={activeFilters - (q ? 1 : 0)} onOpen={() => setFilterOpen(true)}
+        chips={[
+          ...(range.preset !== "month" ? [{ label: range.preset === "custom" ? `${range.from} → ${range.to}` : RANGE_LABELS[range.preset], onRemove: () => setRange(initialRange("month")) }] : []),
+          ...cats.map((c) => ({ label: c, onRemove: () => setCats(cats.filter((x) => x !== c)) })),
+          ...types.map((t) => ({ label: t, onRemove: () => setTypes(types.filter((x) => x !== t)) })),
+          ...pms.map((k) => { const m = methodById.get(k.slice(3)); return { label: m ? pmLabel(m) : k, onRemove: () => setPms(pms.filter((x) => x !== k)) }; }),
+          ...banks.map((b) => ({ label: b, onRemove: () => setBanks(banks.filter((x) => x !== b)) })),
+          ...(minAmt !== "" || maxAmt !== "" ? [{ label: `₹${minAmt || 0} – ${maxAmt ? `₹${maxAmt}` : "any"}`, onRemove: () => { setMinAmt(""); setMaxAmt(""); } }] : []),
+        ]} />
+      <FilterSheet open={filterOpen} onOpenChange={setFilterOpen} onClear={clearAll}
+        resultLabel={`Show ${filtered.length} transaction${filtered.length === 1 ? "" : "s"}`}>
+        <FilterGroup title="Date"><RangeChips value={range} onChange={setRange} /></FilterGroup>
+        <FilterGroup title="Category" hint={cats.length ? `${cats.length} selected` : "All"}>
+          <ChipGroup multi value={cats} onChange={setCats} options={cats_.list.map((c) => ({ value: c, label: c, dot: colorOf(c) }))} />
+        </FilterGroup>
+        <FilterGroup title="Payment type" hint={types.length ? `${types.length} selected` : "All"}>
+          <ChipGroup multi value={types} onChange={setTypes} options={PAY_TYPES.map((t) => ({ value: t, label: t }))} />
+        </FilterGroup>
+        {methods.rows.length > 0 && (
+          <FilterGroup title="Paid from" hint={pms.length ? `${pms.length} selected` : "All"}>
+            <ChipGroup multi value={pms} onChange={setPms} options={methods.rows.map((m) => ({ value: `pm:${m.id}`, label: pmLabel(m), dot: m.color ?? undefined }))} />
+          </FilterGroup>
+        )}
+        {bankOptions.length > 1 && (
+          <FilterGroup title="Bank"><ChipGroup multi value={banks} onChange={setBanks} options={bankOptions.map((b) => ({ value: b, label: b }))} /></FilterGroup>
+        )}
+        <FilterGroup title="Amount">
+          <div className="grid grid-cols-2 gap-2">
+            <Input type="number" inputMode="decimal" className="h-11" placeholder="Min ₹" value={minAmt} onChange={(e) => setMinAmt(e.target.value)} aria-label="Minimum amount" />
+            <Input type="number" inputMode="decimal" className="h-11" placeholder="Max ₹" value={maxAmt} onChange={(e) => setMaxAmt(e.target.value)} aria-label="Maximum amount" />
+          </div>
+        </FilterGroup>
+      </FilterSheet>
+
+      <div className="mb-4 hidden flex-wrap items-center gap-2 md:flex">
         <RangeFilter value={range} onChange={setRange} />
         <MultiFilter label="Category" value={cats} onChange={setCats} options={cats_.list.map((c) => ({ value: c, label: c }))} />
         <MultiFilter label="Payment type" value={types} onChange={setTypes} options={PAY_TYPES.map((t) => ({ value: t, label: t }))} />
@@ -400,7 +438,10 @@ export default function ExpensesPage() {
                         title={e.note || e.category}
                         sub={[e.note ? e.category : null, m ? pmName(m) : typeOf(e) || null, e.spent_time ? fmtTime(e.spent_time) : null].filter(Boolean).join(" · ")}
                         value={`−${money(e.amount)}`}
-                        menu={<RowMenu onEdit={() => { setEditing(e); setOpen(true); }} onDelete={() => expenses.remove(e.id)} />}
+                        menu={<div className="-mr-1 flex shrink-0 items-center" onClick={(x) => x.stopPropagation()}>
+                          <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground" aria-label={`Edit ${e.note || e.category}`} onClick={() => { setEditing(e); setOpen(true); }}><Pencil /></Button>
+                          <DeleteButton onConfirm={() => expenses.remove(e.id)} />
+                        </div>}
                       />
                     );
                   })}

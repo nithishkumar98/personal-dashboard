@@ -14,6 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   ChartTooltip, DeleteButton, Empty, useQuickAdd, Field, FilterSelect, PageHeader, RangeFilter, SERIES, Section, StatCard,
   ListRow, RowMenu, axisProps, gridProps, initialRange, useBusy } from "@/components/common";
+import { ChipGroup, FilterGroup, FilterSheet, MobileFilterBar, RangeChips } from "@/components/FilterSheet";
+import { RANGE_LABELS } from "@/lib/period";
 import { GoalStrip } from "@/components/goals";
 import { useData } from "@/lib/data";
 import { fmtMonths, monthsToPayoff, requiredPayment, simulate, summarise, type Strategy } from "@/lib/debt";
@@ -279,6 +281,8 @@ export default function DebtPage() {
   const [range, setRange] = useState(initialRange("all"));
   const [txParty, setTxParty] = useState("all");
   const [txKind, setTxKind] = useState("all");
+  const [loanFilter, setLoanFilter] = useState(false);
+  const [txFilter, setTxFilter] = useState(false);
   useQuickAdd(() => { setEditingLoan(null); setLoanOpen(true); });
 
   const summaries = useMemo(() => loans.rows.map((l) => summarise(l, txns.rows)), [loans.rows, txns.rows]);
@@ -351,7 +355,16 @@ export default function DebtPage() {
         </TabsList>
 
         <TabsContent value="loans" className="grid gap-4">
-          <div className="scroll-row items-center gap-2 sm:flex-wrap">
+          <MobileFilterBar className="mb-0" search={q} onSearch={setQ} placeholder="Search name" count={(dir !== "all" ? 1 : 0) + (status !== "active" ? 1 : 0)} onOpen={() => setLoanFilter(true)}
+            chips={[
+              ...(dir !== "all" ? [{ label: dir === "lent" ? "Lent" : "Borrowed", onRemove: () => setDir("all") }] : []),
+              ...(status !== "active" ? [{ label: status === "closed" ? "Closed" : "Any status", onRemove: () => setStatus("active") }] : []),
+            ]} />
+          <FilterSheet open={loanFilter} onOpenChange={setLoanFilter} onClear={() => { setDir("all"); setStatus("active"); }} resultLabel={`Show ${shown.length} loan${shown.length === 1 ? "" : "s"}`}>
+            <FilterGroup title="Type"><ChipGroup value={dir} onChange={setDir} allLabel="Borrowed & lent" options={[{ value: "borrowed", label: "Borrowed" }, { value: "lent", label: "Lent" }]} /></FilterGroup>
+            <FilterGroup title="Status"><ChipGroup value={status} onChange={setStatus} allLabel="Any" options={[{ value: "active", label: "Active" }, { value: "closed", label: "Closed" }]} /></FilterGroup>
+          </FilterSheet>
+          <div className="hidden flex-wrap items-center gap-2 md:flex">
             <div className="relative">
               <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
               <Input className="h-8 w-[180px] pl-8" placeholder="Search name" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -501,7 +514,23 @@ export default function DebtPage() {
         </TabsContent>
 
         <TabsContent value="history" className="grid gap-4">
-          <div className="scroll-row items-center gap-2 sm:flex-wrap">
+          {(() => {
+            const parties = [...new Set(loans.rows.map((l) => l.party))];
+            const chips = [
+              ...(range.preset !== "all" ? [{ label: RANGE_LABELS[range.preset], onRemove: () => setRange(initialRange("all")) }] : []),
+              ...(txParty !== "all" ? [{ label: txParty, onRemove: () => setTxParty("all") }] : []),
+              ...(txKind !== "all" ? [{ label: txKind === "payment" ? "Payments" : "Additional amounts", onRemove: () => setTxKind("all") }] : []),
+            ];
+            return (<>
+              <MobileFilterBar className="mb-0" count={chips.length} chips={chips} onOpen={() => setTxFilter(true)} />
+              <FilterSheet open={txFilter} onOpenChange={setTxFilter} onClear={() => { setRange(initialRange("all")); setTxParty("all"); setTxKind("all"); }} resultLabel={`Show ${txShown.length} payment${txShown.length === 1 ? "" : "s"}`}>
+                <FilterGroup title="Date"><RangeChips value={range} onChange={setRange} /></FilterGroup>
+                <FilterGroup title="Person / lender"><ChipGroup value={txParty} onChange={setTxParty} allLabel="Everyone" options={parties.map((p) => ({ value: p, label: p }))} /></FilterGroup>
+                <FilterGroup title="Type"><ChipGroup value={txKind} onChange={setTxKind} allLabel="All" options={[{ value: "payment", label: "Payments" }, { value: "topup", label: "Additional amounts" }]} /></FilterGroup>
+              </FilterSheet>
+            </>);
+          })()}
+          <div className="hidden flex-wrap items-center gap-2 md:flex">
             <RangeFilter value={range} onChange={setRange} />
             <FilterSelect value={txParty} onChange={setTxParty} placeholder="Everyone" options={[...new Set(loans.rows.map((l) => l.party))]} />
             <FilterSelect value={txKind} onChange={setTxKind} placeholder="All types" options={[{ value: "payment", label: "Payments" }, { value: "topup", label: "Additional amounts" }]} />

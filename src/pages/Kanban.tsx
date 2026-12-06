@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DeleteButton, RowMenu, Field, FilterSelect, PageHeader, StatCard, useQuickAdd, useBusy } from "@/components/common";
+import { ChipGroup, FilterGroup, FilterSheet, MobileFilterBar } from "@/components/FilterSheet";
 import { GoalStrip, PERIOD_LABEL } from "@/components/goals";
 import { useData } from "@/lib/data";
 import { iso, periodRange, periodStart, today } from "@/lib/period";
@@ -218,6 +219,7 @@ export default function KanbanPage() {
   const [goal, setGoal] = useState("all");
   const [due, setDue] = useState("all");
   const [doneWindow, setDoneWindow] = useState("14");
+  const [filterOpen, setFilterOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
   const [newStatus, setNewStatus] = useState<TaskStatus>("todo");
@@ -303,7 +305,29 @@ export default function KanbanPage() {
         <StatCard label="Due this week" value={dueWeek} />
         <StatCard label="Done this week" value={doneWeek} tone="good" />
       </div>
-      <div className="scroll-row mb-4 items-center gap-2 sm:flex-wrap">
+      {(() => {
+        const dueOpts = [{ value: "overdue", label: "Overdue" }, { value: "today", label: "Due today" }, { value: "week", label: "Due by this week" }, { value: "none", label: "No due date" }];
+        const doneOpts = [{ value: "7", label: "Last 7 days" }, { value: "14", label: "Last 14 days" }, { value: "30", label: "Last 30 days" }, { value: "all", label: "All" }];
+        const chips = [
+          ...(priority !== "all" ? [{ label: PRIORITY[priority as Priority].label, onRemove: () => setPriority("all") }] : []),
+          ...(tag !== "all" ? [{ label: `#${tag}`, onRemove: () => setTag("all") }] : []),
+          ...(goal !== "all" ? [{ label: goalNames[goal] ?? "Goal", onRemove: () => setGoal("all") }] : []),
+          ...(due !== "all" ? [{ label: dueOpts.find((d) => d.value === due)!.label, onRemove: () => setDue("all") }] : []),
+          ...(doneWindow !== "14" ? [{ label: `Done: ${doneOpts.find((d) => d.value === doneWindow)!.label.toLowerCase()}`, onRemove: () => setDoneWindow("14") }] : []),
+        ];
+        return (<>
+          <MobileFilterBar search={q} onSearch={setQ} placeholder="Search tasks" count={chips.length} chips={chips} onOpen={() => setFilterOpen(true)} />
+          <FilterSheet open={filterOpen} onOpenChange={setFilterOpen} resultLabel={`Show ${visible.length} task${visible.length === 1 ? "" : "s"}`}
+            onClear={() => { setPriority("all"); setTag("all"); setGoal("all"); setDue("all"); setDoneWindow("14"); }}>
+            <FilterGroup title="Due"><ChipGroup value={due} onChange={setDue} allLabel="Any time" options={dueOpts} /></FilterGroup>
+            <FilterGroup title="Priority"><ChipGroup value={priority} onChange={setPriority} allLabel="All" options={Object.entries(PRIORITY).map(([value, v]) => ({ value, label: v.label }))} /></FilterGroup>
+            {allTags.length > 0 && <FilterGroup title="Tag"><ChipGroup value={tag} onChange={setTag} allLabel="All" options={allTags.map((t) => ({ value: t, label: `#${t}` }))} /></FilterGroup>}
+            {goals.rows.length > 0 && <FilterGroup title="Goal"><ChipGroup value={goal} onChange={setGoal} allLabel="All" options={goals.rows.map((g) => ({ value: g.id, label: g.title }))} /></FilterGroup>}
+            <FilterGroup title="Show finished tasks from"><ChipGroup value={doneWindow} onChange={setDoneWindow} allLabel={null} options={doneOpts} /></FilterGroup>
+          </FilterSheet>
+        </>);
+      })()}
+      <div className="mb-4 hidden flex-wrap items-center gap-2 md:flex">
         <div className="relative">
           <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
           <Input className="h-8 w-[150px] pl-8 sm:w-[200px]" placeholder="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} />

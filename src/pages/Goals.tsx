@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
+import { cn } from "@/lib/utils";
 import { ChevronLeft, ChevronRight, Copy, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Empty, FilterSelect, PageHeader, StatCard, useQuickAdd } from "@/components/common";
+import { ChipGroup, FilterGroup, FilterSheet, MobileFilterBar } from "@/components/FilterSheet";
 import { DOMAIN_LABEL, GoalCard, GoalDialog, useAllData } from "@/components/goals";
 import { useData } from "@/lib/data";
 import { STATE_LABEL, goalProgress } from "@/lib/goals";
@@ -17,6 +19,7 @@ export default function GoalsPage() {
   const [start, setStart] = useState(() => periodStart("month"));
   const [domain, setDomain] = useState("all");
   const [state, setState] = useState("all");
+  const [filterOpen, setFilterOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Goal | null>(null);
   useQuickAdd(() => { setEditing(null); setOpen(true); });
@@ -55,7 +58,37 @@ export default function GoalsPage() {
         <Button onClick={() => { setEditing(null); setOpen(true); }}><Plus /> New goal</Button>
       </PageHeader>
 
-      <div className="scroll-row mb-4 items-center gap-2 sm:flex-wrap sm:gap-3">
+      {/* phones: period switch, period stepper and a Filters sheet */}
+      <div className="mb-4 grid gap-2 md:hidden">
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/70 p-1" role="tablist" aria-label="Period">
+          {(["year", "month", "week"] as Period[]).map((p) => (
+            <button key={p} type="button" role="tab" aria-selected={period === p} onClick={() => switchPeriod(p)}
+              className={cn("rounded-lg py-2 text-sm font-medium transition", period === p ? "bg-card text-foreground shadow-soft" : "text-muted-foreground")}>
+              {p === "year" ? "Yearly" : p === "month" ? "Monthly" : "Weekly"}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center justify-between rounded-xl border bg-card/80 px-1">
+            <Button size="icon" variant="ghost" className="h-10 w-10" onClick={() => setStart(shiftPeriod(period, start, -1))} aria-label="Previous"><ChevronLeft /></Button>
+            <button type="button" className="truncate text-sm font-medium" onClick={() => setStart(periodStart(period))}>{periodLabel(period, start)}</button>
+            <Button size="icon" variant="ghost" className="h-10 w-10" onClick={() => setStart(shiftPeriod(period, start, 1))} aria-label="Next"><ChevronRight /></Button>
+          </div>
+          <MobileFilterBar className="mb-0" count={(domain !== "all" ? 1 : 0) + (state !== "all" ? 1 : 0)} onOpen={() => setFilterOpen(true)} chips={[]} />
+        </div>
+        {(domain !== "all" || state !== "all") && (
+          <div className="scroll-row gap-1.5">
+            {domain !== "all" && <button type="button" onClick={() => setDomain("all")} className="rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs font-medium">{DOMAIN_LABEL[domain as keyof typeof DOMAIN_LABEL]} ✕</button>}
+            {state !== "all" && <button type="button" onClick={() => setState("all")} className="rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs font-medium">{STATE_LABEL[state as keyof typeof STATE_LABEL]} ✕</button>}
+          </div>
+        )}
+      </div>
+      <FilterSheet open={filterOpen} onOpenChange={setFilterOpen} onClear={() => { setDomain("all"); setState("all"); }} resultLabel="Show goals">
+        <FilterGroup title="Area"><ChipGroup value={domain} onChange={setDomain} allLabel="All areas" options={Object.entries(DOMAIN_LABEL).map(([value, label]) => ({ value, label }))} /></FilterGroup>
+        <FilterGroup title="Status"><ChipGroup value={state} onChange={setState} allLabel="Any status" options={Object.entries(STATE_LABEL).map(([value, label]) => ({ value, label }))} /></FilterGroup>
+      </FilterSheet>
+
+      <div className="mb-4 hidden flex-wrap items-center gap-3 md:flex">
         <Tabs value={period} onValueChange={(v) => switchPeriod(v as Period)}>
           <TabsList>
             <TabsTrigger value="year">Yearly</TabsTrigger>
