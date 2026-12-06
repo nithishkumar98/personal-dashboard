@@ -19,6 +19,8 @@ import { GoalStrip } from "@/components/goals";
 import { useData } from "@/lib/data";
 import { daysBetween, inRange, today } from "@/lib/period";
 import { ordinal } from "@/components/AutopayForm";
+import { IncomeForm, TransferForm } from "@/components/MoneyForms";
+import { MoneyMovements } from "@/components/MoneyMovements";
 import { BankBalances } from "@/components/BankBalances";
 import { KIND_TO_TYPE, PAY_TYPES, normType, pmDetail, type Expense } from "@/lib/types";
 import { cn, money, compact } from "@/lib/utils";
@@ -30,13 +32,14 @@ export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { op
   const { expenses, methods, autopays, runs } = useData();
   const navigate = useNavigate();
   const cats = useCategories();
+  const [mode, setMode] = useState<"expense" | "income" | "transfer">("expense");
   const [recurring, setRecurring] = useState(false);
   const [recDay, setRecDay] = useState(1);
   const [recName, setRecName] = useState("");
   const [e, setE] = useState<Partial<Expense>>(blank());
   useEffect(() => { if (open) setE(initial ?? { ...blank(), category: cats.list[0] ?? "Other", ...(defaultDate ? { spent_on: defaultDate } : {}) }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open, initial, defaultDate]);
   const set = (p: Partial<Expense>) => setE((x) => ({ ...x, ...p }));
-  useEffect(() => { if (open) { setRecurring(false); setRecName(""); } }, [open, initial]);
+  useEffect(() => { if (open) { setRecurring(false); setRecName(""); setMode("expense"); } }, [open, initial]);
   useEffect(() => { if (!recurring && e.spent_on) setRecDay(Number(e.spent_on.slice(8, 10))); }, [e.spent_on, recurring]);
   const curType = normType(e.payment_type ?? e.payment_method);
   const { busy, run } = useBusy();
@@ -63,7 +66,19 @@ export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { op
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>{initial ? "Edit expense" : "Add expense"}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{initial ? "Edit expense" : "Add transaction"}</DialogTitle></DialogHeader>
+        {!initial && (
+          <Tabs value={mode} onValueChange={(v) => setMode(v as typeof mode)}>
+            <TabsList className="w-full" aria-label="Transaction type">
+              <TabsTrigger value="expense" className="flex-1">Expense</TabsTrigger>
+              <TabsTrigger value="income" className="flex-1">Income</TabsTrigger>
+              <TabsTrigger value="transfer" className="flex-1">Transfer</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
+        {!initial && mode === "income" && <IncomeForm defaultDate={defaultDate} onDone={() => onOpenChange(false)} />}
+        {!initial && mode === "transfer" && <TransferForm defaultDate={defaultDate} onDone={() => onOpenChange(false)} />}
+        {(initial || mode === "expense") && (<>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Amount (₹)">
             <Input autoFocus type="number" inputMode="decimal" value={e.amount || ""} onChange={(x) => set({ amount: Number(x.target.value) })}
@@ -138,6 +153,7 @@ export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { op
           {!initial && <Button variant="outline" onClick={() => save(true)} disabled={busy}>Save & add another</Button>}
           <Button onClick={() => save()} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
         </DialogFooter>
+        </>)}
       </DialogContent>
     </Dialog>
   );
@@ -242,7 +258,7 @@ export default function ExpensesPage() {
     <>
       <PageHeader title="Daily Expenses" description="Track every rupee against your weekly, monthly and yearly budgets.">
         <Button variant="outline" onClick={() => navigate("/settings?tab=cards")}><Settings /> Configure</Button>
-        <Button onClick={() => { setEditing(null); setNewDate(undefined); setOpen(true); }}><Plus /> Add expense</Button>
+        <Button onClick={() => { setEditing(null); setNewDate(undefined); setOpen(true); }}><Plus /> Add transaction</Button>
       </PageHeader>
       <GoalStrip domain="expense" />
       <BankBalances />
@@ -357,6 +373,8 @@ export default function ExpensesPage() {
           </div>
         ) : <Empty>No expenses in this range.</Empty>}
       </Section>
+
+      <MoneyMovements from={range.from} to={range.to} />
 
       <Section title={`Transactions (${filtered.length})`}>
         {filtered.length ? (

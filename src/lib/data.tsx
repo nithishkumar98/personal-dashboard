@@ -6,7 +6,7 @@ import { mcpDb } from "./mcpSupabase";
 
 // Hosted page adapters share one shape; the plain Supabase client is used otherwise.
 const hosted = BACKEND === "artifact" ? artifactDb : BACKEND === "artifact-supabase" ? mcpDb : null;
-import type { Topup, Autopay, AutopayRun, ExpenseCategory, MealPlanItem, PlanCheck, PlanSettings, WeeklyReview, PaymentMethod, Expense, Goal, HealthLog, Loan, LoanTxn, Meal, Task } from "./types";
+import type { Transfer, Topup, Autopay, AutopayRun, ExpenseCategory, MealPlanItem, PlanCheck, PlanSettings, WeeklyReview, PaymentMethod, Expense, Goal, HealthLog, Loan, LoanTxn, Meal, Task } from "./types";
 
 type Row = { id: string };
 
@@ -45,6 +45,7 @@ const DEFAULTS: Record<string, Record<string, unknown>> = {
   autopays: { method_id: null, category: null, is_active: true },
   autopay_runs: { expense_id: null },
   account_topups: { note: null },
+  account_transfers: { note: null },
   health_logs: {},
   meal_plan_items: { image: null, kcal: 0, protein: 0 },
   plan_checks: {},
@@ -187,6 +188,7 @@ interface DataCtx {
   autopays: Store<Autopay>;
   runs: Store<AutopayRun>;
   topups: Store<Topup>;
+  transfers: Store<Transfer>;
   planItems: Store<MealPlanItem>;
   checks: Store<PlanCheck>;
   reviews: Store<WeeklyReview>;
@@ -208,6 +210,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const rawAutopays = useTableStore<Autopay>("autopays", "created_at", true);
   const runs = useTableStore<AutopayRun>("autopay_runs", "due_date");
   const topups = useTableStore<Topup>("account_topups", "added_on");
+  const transfers = useTableStore<Transfer>("account_transfers", "transfer_date");
   const planItems = useTableStore<MealPlanItem>("meal_plan_items", "day", true);
   const checks = useTableStore<PlanCheck>("plan_checks", "check_date");
   const reviews = useTableStore<WeeklyReview>("weekly_reviews", "week_start");
@@ -257,9 +260,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     },
   };
   const value = useMemo(
-    () => ({ goals: goalsStore, expenses, methods, categories, autopays, runs, topups, planItems, checks, reviews, planSettings, tasks, loans, txns, meals, health }),
+    () => ({ goals: goalsStore, expenses, methods, categories, autopays, runs, topups, transfers, planItems, checks, reviews, planSettings, tasks, loans, txns, meals, health }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [goals, expenses, rawMethods, categories, rawAutopays, runs, topups, planItems, checks, reviews, planSettings, tasks, rawLoans, txns, meals, health]
+    [goals, expenses, rawMethods, categories, rawAutopays, runs, topups, transfers, planItems, checks, reviews, planSettings, tasks, rawLoans, txns, meals, health]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

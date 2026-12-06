@@ -1,7 +1,7 @@
 import { addMonths, endOfMonth, format, parseISO, startOfMonth } from "date-fns";
 import { useMemo } from "react";
 import { useData } from "./data";
-import { EXPENSE_CATEGORIES, type Topup, type Autopay, type AutopayRun, type Expense, type PaymentMethod } from "./types";
+import { EXPENSE_CATEGORIES, type Transfer, type Topup, type Autopay, type AutopayRun, type Expense, type PaymentMethod } from "./types";
 import { today } from "./period";
 
 /** Due date of an auto-pay in a given month (day 31 falls on the last day of shorter months). */
@@ -40,13 +40,14 @@ export function nextDue(a: Autopay, from = today()): string {
 }
 
 /** Account balance: the balance the user entered, minus what has been logged against it since. */
-export function accountBalance(m: PaymentMethod, expenses: Expense[], all: PaymentMethod[] = [], topups: Topup[] = []): number | null {
+export function accountBalance(m: PaymentMethod, expenses: Expense[], all: PaymentMethod[] = [], topups: Topup[] = [], transfers: Transfer[] = []): number | null {
   if (m.balance == null) return null;
   const since = m.balance_as_of ?? "0000-00-00";
   // spending through this account itself, or through a UPI id / debit card / wallet linked to it
   const ids = new Set([m.id, ...all.filter((x) => x.linked_id === m.id).map((x) => x.id)]);
   const added = topups.filter((t) => t.method_id === m.id && t.added_on >= since).reduce((s, t) => s + t.amount, 0);
-  return m.balance + added - expenses.filter((e) => e.payment_method_id && ids.has(e.payment_method_id) && e.spent_on >= since).reduce((s, e) => s + e.amount, 0);
+  const moved = transfers.filter((t) => t.transfer_date >= since).reduce((s, t) => s + (t.to_id === m.id ? t.amount : 0) - (t.from_id === m.id ? t.amount : 0), 0);
+  return m.balance + added + moved - expenses.filter((e) => e.payment_method_id && ids.has(e.payment_method_id) && e.spent_on >= since).reduce((s, e) => s + e.amount, 0);
 }
 
 export function useCategories() {

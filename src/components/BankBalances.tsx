@@ -9,12 +9,12 @@ import { money } from "@/lib/utils";
 
 /** Current balance of each bank account. Hidden until the eye is toggled. */
 export function BankBalances() {
-  const { methods, expenses, topups } = useData();
+  const { methods, expenses, topups, transfers } = useData();
   const navigate = useNavigate();
   const [show, setShow] = useState(false);
   const banks = methods.rows.filter((m) => m.kind === "bank_account" && m.is_active);
   if (!banks.length) return null;
-  const rows = banks.map((m) => ({ m, bal: accountBalance(m, expenses.rows, methods.rows, topups.rows) }));
+  const rows = banks.map((m) => ({ m, bal: accountBalance(m, expenses.rows, methods.rows, topups.rows, transfers.rows) }));
   const total = rows.reduce((s, r) => s + (r.bal ?? 0), 0);
   const mask = (v: string) => (show ? v : "₹ ••••••");
   return (

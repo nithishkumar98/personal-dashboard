@@ -20,9 +20,9 @@ import { cn, money } from "@/lib/utils";
 const ink = "#1f2937"; // pale tiles always use dark text, in light and dark mode
 
 function MethodTile({ m, onEdit, onTopup }: { m: PaymentMethod; onEdit: () => void; onTopup: () => void }) {
-  const { methods, expenses, autopays, topups } = useData();
+  const { methods, expenses, autopays, topups, transfers } = useData();
   const Icon = kindIcon(m.kind), card = isCard(m);
-  const bal = card ? null : accountBalance(m, expenses.rows, methods.rows, topups.rows);
+  const bal = card ? null : accountBalance(m, expenses.rows, methods.rows, topups.rows, transfers.rows);
   const monthStart = today().slice(0, 7);
   const used = card ? expenses.rows.filter((e) => e.payment_method_id === m.id && e.spent_on.startsWith(monthStart)).reduce((s, e) => s + e.amount, 0) : 0;
   const nAuto = autopays.rows.filter((a) => a.method_id === m.id && a.is_active).length;

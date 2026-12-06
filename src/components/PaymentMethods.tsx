@@ -20,7 +20,7 @@ export type MethodGroup = "card" | "account";
 export function MethodDialog({ group, initial, open, onOpenChange }: {
   group: MethodGroup; initial?: PaymentMethod | null; open: boolean; onOpenChange: (o: boolean) => void;
 }) {
-  const { methods, expenses, topups } = useData();
+  const { methods, expenses, topups, transfers } = useData();
   const banks = methods.rows.filter((m) => m.kind === "bank_account" && m.is_active && m.id !== initial?.id);
   const isCardGroup = group === "card";
   const blank = (): Partial<PaymentMethod> => ({
@@ -29,7 +29,7 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
   });
   const [form, setForm] = useState<Partial<PaymentMethod>>(blank());
   // what the account holds right now: stored balance + top-ups - spending since it was set
-  const currentBal = initial ? accountBalance(initial, expenses.rows, methods.rows, topups.rows) : null;
+  const currentBal = initial ? accountBalance(initial, expenses.rows, methods.rows, topups.rows, transfers.rows) : null;
   const [balanceText, setBalanceText] = useState("");
   const [limitText, setLimitText] = useState("");
   useEffect(() => {
