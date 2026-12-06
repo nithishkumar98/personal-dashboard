@@ -13,6 +13,7 @@ import { ACCOUNT_KINDS, PALE_COLORS, PAYMENT_KINDS, type PaymentKind, type Payme
 export const kindIcon = (k: PaymentKind) =>
   k === "credit_card" || k === "debit_card" ? CreditCard : k === "upi" ? Smartphone : k === "net_banking" || k === "bank_account" ? Landmark : k === "cash" ? Banknote : Wallet;
 
+const LINKABLE: PaymentKind[] = ["debit_card", "upi", "wallet", "net_banking"];
 export type MethodGroup = "card" | "account";
 
 /** Add / edit a card or an account. Auto-pay is an optional extra step. */
@@ -20,6 +21,7 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
   group: MethodGroup; initial?: PaymentMethod | null; open: boolean; onOpenChange: (o: boolean) => void;
 }) {
   const { methods, autopays } = useData();
+  const banks = methods.rows.filter((m) => m.kind === "bank_account" && m.is_active && m.id !== initial?.id);
   const isCardGroup = group === "card";
   const blank = (): Partial<PaymentMethod> => ({
     kind: isCardGroup ? "credit_card" : "bank_account", alias: "", bank_name: "", card_name: "", last4: "", is_active: true,
@@ -50,6 +52,7 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
     const row: Partial<PaymentMethod> = {
       kind: form.kind, alias: form.alias!.trim(), is_active: form.is_active ?? true, color: form.color ?? null,
       bank_name: form.bank_name?.trim() || null, last4: form.last4 || null,
+      linked_id: LINKABLE.includes(form.kind as PaymentKind) ? form.linked_id ?? null : null,
       card_name: isCardGroup ? form.card_name?.trim() || null : null,
       credit_limit: isCardGroup && limitText.trim() !== "" ? Number(limitText) : null,
       ...(isCardGroup ? {} : { balance: bal, balance_as_of: bal == null ? null : balanceChanged || !initial?.balance_as_of ? today() : initial.balance_as_of }),
@@ -91,6 +94,18 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
             <Input autoFocus value={form.alias ?? ""} onChange={(e) => set({ alias: e.target.value })} placeholder={isCardGroup ? "e.g. Daily card" : "e.g. Salary account"} />
           </Field>
           <Field label="Bank name"><Input value={form.bank_name ?? ""} onChange={(e) => set({ bank_name: e.target.value })} placeholder="e.g. HDFC Bank" /></Field>
+          {LINKABLE.includes(form.kind as PaymentKind) && (
+            <Field label={form.kind === "debit_card" ? "Linked bank account" : "Money comes from (bank account)"} className="col-span-2">
+              <Select value={form.linked_id ?? "none"} onValueChange={(v) => set({ linked_id: v === "none" ? null : v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Not linked</SelectItem>
+                  {banks.map((b) => <SelectItem key={b.id} value={b.id}>{b.alias}{b.last4 ? ` ••${b.last4}` : ""}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="mt-1 text-xs text-muted-foreground">Spending here reduces that account's balance.</p>
+            </Field>
+          )}
           <Field label={isCardGroup ? "Last 4 digits" : "Account no. last 4"}>
             <Input inputMode="numeric" maxLength={4} value={form.last4 ?? ""} aria-invalid={last4Bad}
               onChange={(e) => set({ last4: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="4821" />

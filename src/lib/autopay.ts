@@ -40,10 +40,12 @@ export function nextDue(a: Autopay, from = today()): string {
 }
 
 /** Account balance: the balance the user entered, minus what has been logged against it since. */
-export function accountBalance(m: PaymentMethod, expenses: Expense[]): number | null {
+export function accountBalance(m: PaymentMethod, expenses: Expense[], all: PaymentMethod[] = []): number | null {
   if (m.balance == null) return null;
   const since = m.balance_as_of ?? "0000-00-00";
-  return m.balance - expenses.filter((e) => e.payment_method_id === m.id && e.spent_on >= since).reduce((s, e) => s + e.amount, 0);
+  // spending through this account itself, or through a UPI id / debit card / wallet linked to it
+  const ids = new Set([m.id, ...all.filter((x) => x.linked_id === m.id).map((x) => x.id)]);
+  return m.balance - expenses.filter((e) => e.payment_method_id && ids.has(e.payment_method_id) && e.spent_on >= since).reduce((s, e) => s + e.amount, 0);
 }
 
 export function useCategories() {

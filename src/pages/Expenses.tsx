@@ -18,10 +18,11 @@ import {
 import { GoalStrip } from "@/components/goals";
 import { useData } from "@/lib/data";
 import { daysBetween, inRange, today } from "@/lib/period";
-import { PAYMENT_METHODS, pmDetail, type Expense } from "@/lib/types";
-import { money, compact } from "@/lib/utils";
+import { BankBalances } from "@/components/BankBalances";
+import { KIND_TO_TYPE, PAY_TYPES, normType, pmDetail, type Expense } from "@/lib/types";
+import { cn, money, compact } from "@/lib/utils";
 
-const blank = (): Partial<Expense> => ({ spent_on: today(), amount: 0, category: "Food & Dining", payment_method: "UPI", payment_method_id: null, note: "" });
+const blank = (): Partial<Expense> => ({ spent_on: today(), amount: 0, category: "Food & Dining", payment_method: "UPI", payment_method_id: null, payment_type: "UPI", note: "" });
 
 export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { open: boolean; onOpenChange: (o: boolean) => void; initial?: Expense | null; defaultDate?: string }) {
   const { expenses, methods } = useData();
@@ -30,13 +31,15 @@ export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { op
   const [e, setE] = useState<Partial<Expense>>(blank());
   useEffect(() => { if (open) setE(initial ?? { ...blank(), category: cats.list[0] ?? "Other", ...(defaultDate ? { spent_on: defaultDate } : {}) }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open, initial, defaultDate]);
   const set = (p: Partial<Expense>) => setE((x) => ({ ...x, ...p }));
+  const curType = normType(e.payment_type ?? e.payment_method);
   const { busy, run } = useBusy();
   const save = (...a: Parameters<typeof saveRaw>) => run(() => saveRaw(...a));
   const saveRaw = async (another = false) => {
     if (!e.amount || !e.category) return;
-    if (initial) await expenses.update(initial.id, e);
-    else await expenses.insert(e);
-    if (another) setE({ ...blank(), spent_on: e.spent_on, payment_method: e.payment_method, payment_method_id: e.payment_method_id });
+    const row = { ...e, payment_type: curType };
+    if (initial) await expenses.update(initial.id, row);
+    else await expenses.insert(row);
+    if (another) setE({ ...blank(), spent_on: e.spent_on, payment_method: e.payment_method, payment_method_id: e.payment_method_id, payment_type: e.payment_type });
     else onOpenChange(false);
   };
   return (
@@ -55,22 +58,34 @@ export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { op
               <SelectContent>{(cats.list.includes(e.category ?? "") ? cats.list : [...cats.list, e.category!]).filter(Boolean).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
             </Select>
           </Field>
-          <Field label="Paid via" className="min-w-0">
-            <Select value={e.payment_method_id ? `pm:${e.payment_method_id}` : e.payment_method ? `type:${e.payment_method}` : ""}
+          <Field label="Paid from (card / account)" className="min-w-0">
+            <Select value={e.payment_method_id ? `pm:${e.payment_method_id}` : "none"}
               onValueChange={(v) => {
                 if (v === "manage") { onOpenChange(false); navigate("/settings?tab=cards"); return; }
-                if (v.startsWith("pm:")) { const m = methods.rows.find((x) => x.id === v.slice(3)); set({ payment_method_id: m?.id ?? null, payment_method: m?.alias ?? null }); }
-                else set({ payment_method_id: null, payment_method: v.slice(5) });
+                if (v === "none") { set({ payment_method_id: null, payment_method: curType }); return; }
+                const m = methods.rows.find((x) => x.id === v.slice(3));
+                if (m) set({ payment_method_id: m.id, payment_method: m.alias, payment_type: KIND_TO_TYPE[m.kind] ?? (curType === "Cash" || curType === "Credit card" ? "UPI" : curType) });
               }}>
               <SelectTrigger className="w-full [&>span]:truncate [&>span]:text-left"><SelectValue placeholder="Choose…" /></SelectTrigger>
               <SelectContent>
+                <SelectItem value="none">Not specified</SelectItem>
                 {methods.rows.filter((m) => m.is_active || m.id === e.payment_method_id).map((m) => (
                   <SelectItem key={m.id} value={`pm:${m.id}`}>{m.alias}{pmDetail(m) ? ` · ${pmDetail(m)}` : ""}</SelectItem>
                 ))}
-                {PAYMENT_METHODS.map((c) => <SelectItem key={c} value={`type:${c}`}>{c}</SelectItem>)}
                 <SelectItem value="manage">⚙ Add or manage cards & accounts…</SelectItem>
               </SelectContent>
             </Select>
+          </Field>
+          <Field label="Payment type" className="col-span-2">
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Payment type">
+              {PAY_TYPES.map((t) => (
+                <button key={t} type="button" role="radio" aria-checked={curType === t}
+                  onClick={() => set({ payment_type: t, ...(e.payment_method_id ? {} : { payment_method: t }) })}
+                  className={cn("rounded-full border px-3 py-1 text-xs font-medium transition-colors", curType === t ? "border-transparent bg-foreground text-background" : "bg-card/60 text-muted-foreground hover:text-foreground")}>
+                  {t}
+                </button>
+              ))}
+            </div>
           </Field>
           <Field label="Note" className="col-span-2">
             <Input value={e.note ?? ""} onChange={(x) => set({ note: x.target.value })} placeholder="What was it for?" onKeyDown={(k) => k.key === "Enter" && save()} />
@@ -94,6 +109,7 @@ export default function ExpensesPage() {
   const [range, setRange] = useState(initialRange("month"));
   const [cats, setCats] = useState<string[]>([]);
   const [pms, setPms] = useState<string[]>([]);
+  const [types, setTypes] = useState<string[]>([]);
   const [banks, setBanks] = useState<string[]>([]);
   const [minAmt, setMinAmt] = useState("");
   const [maxAmt, setMaxAmt] = useState("");
@@ -103,23 +119,25 @@ export default function ExpensesPage() {
   useQuickAdd(() => { setEditing(null); setOpen(true); });
 
   const pmKey = (e: Expense) => (e.payment_method_id ? `pm:${e.payment_method_id}` : e.payment_method ? `type:${e.payment_method}` : "type:Other");
+  const typeOf = (e: Expense) => normType(e.payment_type ?? e.payment_method);
   const baseFiltered = useMemo(
     () => {
       const lo = minAmt === "" ? -Infinity : Number(minAmt), hi = maxAmt === "" ? Infinity : Number(maxAmt);
       return expenses.rows
         .filter((e) => !cats.length || cats.includes(e.category))
         .filter((e) => !pms.length || pms.includes(pmKey(e)))
+        .filter((e) => !types.length || types.includes(normType(e.payment_type ?? e.payment_method)))
         .filter((e) => !banks.length || banks.includes(methodById.get(e.payment_method_id ?? "")?.bank_name ?? ""))
         .filter((e) => e.amount >= lo && e.amount <= hi)
         .filter((e) => !q || `${e.note ?? ""} ${e.category} ${e.payment_method ?? ""}`.toLowerCase().includes(q.toLowerCase()))
         .sort((a, b) => b.spent_on.localeCompare(a.spent_on));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [expenses.rows, cats, pms, banks, minAmt, maxAmt, q, methodById]
+    [expenses.rows, cats, pms, types, banks, minAmt, maxAmt, q, methodById]
   );
   const filtered = useMemo(() => baseFiltered.filter((e) => inRange(e.spent_on, range.from, range.to)), [baseFiltered, range]);
-  const activeFilters = (cats.length ? 1 : 0) + (pms.length ? 1 : 0) + (banks.length ? 1 : 0) + (minAmt !== "" || maxAmt !== "" ? 1 : 0) + (q ? 1 : 0) + (range.preset !== "month" ? 1 : 0);
-  const clearAll = () => { setCats([]); setPms([]); setBanks([]); setMinAmt(""); setMaxAmt(""); setQ(""); setRange(initialRange("month")); };
+  const activeFilters = (cats.length ? 1 : 0) + (pms.length ? 1 : 0) + (types.length ? 1 : 0) + (banks.length ? 1 : 0) + (minAmt !== "" || maxAmt !== "" ? 1 : 0) + (q ? 1 : 0) + (range.preset !== "month" ? 1 : 0);
+  const clearAll = () => { setCats([]); setPms([]); setTypes([]); setBanks([]); setMinAmt(""); setMaxAmt(""); setQ(""); setRange(initialRange("month")); };
   const bankOptions = [...new Set(methods.rows.map((m) => m.bank_name).filter((b): b is string => !!b))].sort();
 
   const byMethod = useMemo(() => {
@@ -133,6 +151,12 @@ export default function ExpensesPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtered, methodById]);
 
+  const byType = useMemo(() => {
+    const m = new Map<string, { type: string; value: number; count: number }>();
+    filtered.forEach((e) => { const t = typeOf(e), c = m.get(t) ?? { type: t, value: 0, count: 0 }; c.value += e.amount; c.count++; m.set(t, c); });
+    return [...m.values()].sort((a, b) => b.value - a.value);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtered]);
   const total = filtered.reduce((s, e) => s + e.amount, 0);
   const firstDay = range.preset === "all" ? filtered.at(-1)?.spent_on ?? today() : range.from;
   const lastDay = range.to > today() ? today() : range.to;
@@ -178,14 +202,16 @@ export default function ExpensesPage() {
         <Button onClick={() => { setEditing(null); setNewDate(undefined); setOpen(true); }}><Plus /> Add expense</Button>
       </PageHeader>
       <GoalStrip domain="expense" />
+      <BankBalances />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <RangeFilter value={range} onChange={setRange} />
         <MultiFilter label="Category" value={cats} onChange={setCats} options={cats_.list.map((c) => ({ value: c, label: c }))} />
-        <MultiFilter label="Payment method" value={pms} onChange={setPms} className="min-w-[150px]"
+        <MultiFilter label="Payment type" value={types} onChange={setTypes} options={PAY_TYPES.map((t) => ({ value: t, label: t }))} />
+        <MultiFilter label="Paid from" value={pms} onChange={setPms} className="min-w-[150px]"
           options={[
             ...methods.rows.map((m) => ({ value: `pm:${m.id}`, label: m.alias + (m.last4 ? ` ••${m.last4}` : ""), group: "Saved cards & accounts" })),
-            ...PAYMENT_METHODS.map((c) => ({ value: `type:${c}`, label: c, group: "Other types" })),
+            ...PAY_TYPES.map((c) => ({ value: `type:${c}`, label: c, group: "Not linked to a saved card" })),
           ]} />
         {bankOptions.length > 0 && <MultiFilter label="Bank" value={banks} onChange={setBanks} options={bankOptions.map((b) => ({ value: b, label: b }))} />}
         <div className="flex items-center gap-1">
@@ -276,11 +302,25 @@ export default function ExpensesPage() {
         ) : <Empty>No expenses in this range.</Empty>}
       </Section>
 
+      <Section title="By payment type" className="mb-4">
+        {byType.length ? (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {byType.map((t) => (
+              <button key={t.type} onClick={() => setTypes([t.type])} className="rounded-xl border bg-card/60 p-3 text-left transition-colors hover:bg-accent/60">
+                <p className="text-xs text-muted-foreground">{t.type} · {t.count} txn</p>
+                <p className="text-base font-semibold tabular-nums">{money(t.value)}</p>
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${total ? (t.value / total) * 100 : 0}%`, background: SERIES[1] }} /></div>
+              </button>
+            ))}
+          </div>
+        ) : <Empty>No expenses in this range.</Empty>}
+      </Section>
+
       <Section title={`Transactions (${filtered.length})`}>
         {filtered.length ? (
           <Table>
             <TableHeader>
-              <TableRow><TableHead>Date</TableHead><TableHead>Category</TableHead><TableHead>Note</TableHead><TableHead>Via</TableHead><TableHead className="text-right">Amount</TableHead><TableHead /></TableRow>
+              <TableRow><TableHead>Date</TableHead><TableHead>Category</TableHead><TableHead>Note</TableHead><TableHead>Paid from · type</TableHead><TableHead className="text-right">Amount</TableHead><TableHead /></TableRow>
             </TableHeader>
             <TableBody>
               {filtered.slice(0, 300).map((e) => (
@@ -295,9 +335,10 @@ export default function ExpensesPage() {
                   <TableCell className="text-muted-foreground">
                     {(() => {
                       const m = e.payment_method_id ? methodById.get(e.payment_method_id) : undefined;
-                      if (!m) return e.payment_method;
+                      const badge = <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium">{typeOf(e)}</span>;
+                      if (!m) return <span className="inline-flex items-center gap-1.5">{badge}</span>;
                       const Icon = kindIcon(m.kind);
-                      return <span className="inline-flex items-center gap-1.5" title={pmDetail(m)}><Icon className="h-3.5 w-3.5" />{m.alias}{m.last4 && <span className="text-xs tabular-nums opacity-70">••{m.last4}</span>}</span>;
+                      return <span className="inline-flex items-center gap-1.5" title={pmDetail(m)}><Icon className="h-3.5 w-3.5" />{m.alias}{m.last4 && <span className="text-xs tabular-nums opacity-70">••{m.last4}</span>}{badge}</span>;
                     })()}
                   </TableCell>
                   <TableCell className="text-right font-medium tabular-nums">{money(e.amount)}</TableCell>

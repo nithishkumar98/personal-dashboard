@@ -22,7 +22,7 @@ const ink = "#1f2937"; // pale tiles always use dark text, in light and dark mod
 function MethodTile({ m, onEdit }: { m: PaymentMethod; onEdit: () => void }) {
   const { methods, expenses, autopays } = useData();
   const Icon = kindIcon(m.kind), card = isCard(m);
-  const bal = card ? null : accountBalance(m, expenses.rows);
+  const bal = card ? null : accountBalance(m, expenses.rows, methods.rows);
   const monthStart = today().slice(0, 7);
   const used = card ? expenses.rows.filter((e) => e.payment_method_id === m.id && e.spent_on.startsWith(monthStart)).reduce((s, e) => s + e.amount, 0) : 0;
   const nAuto = autopays.rows.filter((a) => a.method_id === m.id && a.is_active).length;

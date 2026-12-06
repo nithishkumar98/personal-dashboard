@@ -24,6 +24,7 @@ export interface Expense {
   category: string;
   payment_method: string | null;
   payment_method_id?: string | null;
+  payment_type?: string | null;
   note: string | null;
 }
 
@@ -40,12 +41,20 @@ export interface PaymentMethod {
   balance?: number | null;
   balance_as_of?: string | null;
   credit_limit?: number | null;
+  /** Bank account a UPI id / debit card / wallet draws from. */
+  linked_id?: string | null;
 }
 export const PAYMENT_KINDS: { value: PaymentKind; label: string }[] = [
   { value: "credit_card", label: "Credit card" }, { value: "debit_card", label: "Debit card" },
   { value: "bank_account", label: "Bank account" }, { value: "upi", label: "UPI" }, { value: "net_banking", label: "Net banking" },
   { value: "wallet", label: "Wallet" }, { value: "cash", label: "Cash" }, { value: "other", label: "Other" },
 ];
+export const PAY_TYPES = ["UPI", "Credit card", "Debit card", "Net banking", "Wallet", "Cash", "Other"] as const;
+export const KIND_TO_TYPE: Record<PaymentKind, string | null> = {
+  credit_card: "Credit card", debit_card: "Debit card", upi: "UPI", net_banking: "Net banking", wallet: "Wallet", cash: "Cash", other: "Other", bank_account: null,
+};
+/** Normalises legacy labels such as "Credit Card" to the current type names. */
+export const normType = (t: string | null | undefined) => PAY_TYPES.find((x) => x.toLowerCase() === (t ?? "").toLowerCase()) ?? (t ? "Other" : "Other");
 export const CARD_KINDS: PaymentKind[] = ["credit_card", "debit_card"];
 export const ACCOUNT_KINDS: PaymentKind[] = ["bank_account", "wallet", "upi", "net_banking", "cash", "other"];
 export const isCard = (m: { kind: PaymentKind }) => CARD_KINDS.includes(m.kind);
