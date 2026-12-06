@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type TouchEvent } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { ChevronDown, ChevronUp } from "lucide-react";
 import { NAV } from "@/components/nav";
 import { cn } from "@/lib/utils";
 
@@ -96,22 +95,13 @@ export function ArcDock() {
         {/* centre orb: Overview */}
         <NavLink
           to="/" end aria-label={home.label}
-          onClick={(e) => { buzz(); if (onHome) { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); } }}
+          onClick={(e) => { buzz(); if (onHome) { e.preventDefault(); if (open) window.scrollTo({ top: 0, behavior: "smooth" }); else setOpen(true); } }}
           className="pointer-events-auto absolute left-1/2 grid h-16 w-16 -translate-x-1/2 translate-y-1/2 place-items-center rounded-full text-white shadow-lift transition-transform duration-200 active:scale-90"
           style={{ ...slot, background: "linear-gradient(145deg, hsl(var(--brand)), hsl(265 80% 60%) 60%, hsl(330 80% 62%))" }}
         >
           <span className="absolute inset-0 animate-pulse rounded-full opacity-40 blur-md" style={{ background: "inherit" }} aria-hidden />
           <home.icon className="relative h-7 w-7" />
         </NavLink>
-
-        {/* fold / unfold handle */}
-        <button
-          type="button" onClick={() => { buzz(); setOpen((o) => !o); }} aria-label={open ? "Fold menu" : "Unfold menu"} aria-expanded={open}
-          className="pointer-events-auto absolute left-1/2 grid h-6 w-10 -translate-x-1/2 place-items-center rounded-full border bg-card/80 text-muted-foreground shadow-sm backdrop-blur transition-all duration-500"
-          style={{ bottom: `calc(${PIVOT_Y + (open ? R - 4 : 46)}px + env(safe-area-inset-bottom))` }}
-        >
-          {open ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-        </button>
       </div>
     </div>
   );
