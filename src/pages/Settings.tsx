@@ -214,8 +214,7 @@ function AutopayTab() {
   return (
     <>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">Recurring debits. On the due date you get a notification to confirm it was debited, which logs the expense.{monthly > 0 && ` ${money(monthly)} per month in total.`}</p>
-        <Button onClick={() => open()}><Plus /> Add auto-pay</Button>
+        <p className="text-sm text-muted-foreground">Recurring payments. To add one, turn on “Recurring / auto-pay” when you add an expense. On each due date you get a notification to confirm it was debited, which logs the expense.{monthly > 0 && ` ${money(monthly)} per month in total.`}</p>
       </div>
       {autopays.rows.length ? (
         <div className="space-y-2">
@@ -236,10 +235,10 @@ function AutopayTab() {
             );
           })}
         </div>
-      ) : <Empty>No auto-pays yet. You can also add one while creating a card or account.</Empty>}
+      ) : <Empty>No auto-pays yet. Turn on “Recurring / auto-pay” when adding an expense.</Empty>}
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>{edit?.id ? "Edit auto-pay" : "Add auto-pay"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Edit auto-pay</DialogTitle></DialogHeader>
           {edit && (
             <div className="grid gap-3">
               <AutopayFields value={edit} onChange={(v) => setEdit({ ...edit, ...v })} />

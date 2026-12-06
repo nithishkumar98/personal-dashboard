@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CalendarDays, Pencil, Plus, Search, Settings, Wallet, X } from "lucide-react";
+import { CalendarDays, Pencil, Repeat, Plus, Search, Settings, Wallet, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ExpenseCalendar } from "@/components/ExpenseCalendar";
 import { kindIcon } from "@/components/PaymentMethods";
@@ -18,6 +18,7 @@ import {
 import { GoalStrip } from "@/components/goals";
 import { useData } from "@/lib/data";
 import { daysBetween, inRange, today } from "@/lib/period";
+import { ordinal } from "@/components/AutopayForm";
 import { BankBalances } from "@/components/BankBalances";
 import { KIND_TO_TYPE, PAY_TYPES, normType, pmDetail, type Expense } from "@/lib/types";
 import { cn, money, compact } from "@/lib/utils";
@@ -26,12 +27,17 @@ const fmtTime = (t: string) => format(parseISO(`2000-01-01T${t}`), "h:mm a");
 const blank = (): Partial<Expense> => ({ spent_on: today(), amount: 0, category: "Food & Dining", payment_method: "UPI", payment_method_id: null, payment_type: "UPI", spent_time: format(new Date(), "HH:mm"), note: "" });
 
 export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { open: boolean; onOpenChange: (o: boolean) => void; initial?: Expense | null; defaultDate?: string }) {
-  const { expenses, methods } = useData();
+  const { expenses, methods, autopays, runs } = useData();
   const navigate = useNavigate();
   const cats = useCategories();
+  const [recurring, setRecurring] = useState(false);
+  const [recDay, setRecDay] = useState(1);
+  const [recName, setRecName] = useState("");
   const [e, setE] = useState<Partial<Expense>>(blank());
   useEffect(() => { if (open) setE(initial ?? { ...blank(), category: cats.list[0] ?? "Other", ...(defaultDate ? { spent_on: defaultDate } : {}) }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open, initial, defaultDate]);
   const set = (p: Partial<Expense>) => setE((x) => ({ ...x, ...p }));
+  useEffect(() => { if (open) { setRecurring(false); setRecName(""); } }, [open, initial]);
+  useEffect(() => { if (!recurring && e.spent_on) setRecDay(Number(e.spent_on.slice(8, 10))); }, [e.spent_on, recurring]);
   const curType = normType(e.payment_type ?? e.payment_method);
   const { busy, run } = useBusy();
   const save = (...a: Parameters<typeof saveRaw>) => run(() => saveRaw(...a));
@@ -39,23 +45,34 @@ export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { op
     if (!e.amount || !e.category) return;
     const row = { ...e, payment_type: curType };
     if (initial) await expenses.update(initial.id, row);
-    else await expenses.insert(row);
+    else {
+      const saved = await expenses.insert(row);
+      if (saved && recurring) {
+        const a = await autopays.insert({
+          name: recName.trim() || e.note?.trim() || e.category!, amount: e.amount, day_of_month: recDay, category: e.category,
+          method_id: e.payment_method_id ?? null, start_date: e.spent_on!, is_active: true,
+        });
+        // this expense is the first occurrence when it falls on the debit day
+        if (a && Number(e.spent_on!.slice(8, 10)) === recDay) await runs.insert({ autopay_id: a.id, due_date: e.spent_on!, status: "confirmed", expense_id: saved.id });
+      }
+    }
+    if (another) setRecurring(false);
     if (another) setE({ ...blank(), spent_on: e.spent_on, payment_method: e.payment_method, payment_method_id: e.payment_method_id, payment_type: e.payment_type });
     else onOpenChange(false);
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[92vh] overflow-y-auto">
         <DialogHeader><DialogTitle>{initial ? "Edit expense" : "Add expense"}</DialogTitle></DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Amount (₹)">
             <Input autoFocus type="number" inputMode="decimal" value={e.amount || ""} onChange={(x) => set({ amount: Number(x.target.value) })}
               onKeyDown={(k) => k.key === "Enter" && save()} />
           </Field>
           <Field label="Date & time">
-            <div className="flex gap-1.5">
-              <Input type="date" className="min-w-0 flex-1" value={e.spent_on} onChange={(x) => set({ spent_on: x.target.value })} aria-label="Date" />
-              <Input type="time" className="w-[104px] shrink-0" value={e.spent_time ?? ""} onChange={(x) => set({ spent_time: x.target.value || null })} aria-label="Time" />
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-1.5">
+              <Input type="date" className="min-w-0" value={e.spent_on} onChange={(x) => set({ spent_on: x.target.value })} aria-label="Date" />
+              <Input type="time" className="w-[7.5rem]" value={e.spent_time ?? ""} onChange={(x) => set({ spent_time: x.target.value || null })} aria-label="Time" />
             </div>
           </Field>
           <Field label="Category">
@@ -82,7 +99,7 @@ export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { op
               </SelectContent>
             </Select>
           </Field>
-          <Field label="Payment type" className="col-span-2">
+          <Field label="Payment type" className="sm:col-span-2">
             <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Payment type">
               {PAY_TYPES.map((t) => (
                 <button key={t} type="button" role="radio" aria-checked={curType === t}
@@ -93,9 +110,29 @@ export function ExpenseDialog({ open, onOpenChange, initial, defaultDate }: { op
               ))}
             </div>
           </Field>
-          <Field label="Note" className="col-span-2">
+          <Field label="Note" className="sm:col-span-2">
             <Input value={e.note ?? ""} onChange={(x) => set({ note: x.target.value })} placeholder="What was it for?" onKeyDown={(k) => k.key === "Enter" && save()} />
           </Field>
+          {!initial && (
+            <div className="rounded-xl border bg-muted/40 p-3 sm:col-span-2">
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--brand))]" checked={recurring} onChange={(x) => setRecurring(x.target.checked)} />
+                <Repeat className="h-4 w-4 text-muted-foreground" /> Recurring / auto-pay?
+              </label>
+              {recurring && (
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field label="Name (optional)"><Input value={recName} onChange={(x) => setRecName(x.target.value)} placeholder={e.note || e.category || "e.g. Netflix"} /></Field>
+                  <Field label="Debited on day">
+                    <Select value={String(recDay)} onValueChange={(v) => setRecDay(Number(v))}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent className="max-h-64">{Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <SelectItem key={d} value={String(d)}>{ordinal(d)} of every month</SelectItem>)}</SelectContent>
+                    </Select>
+                  </Field>
+                  <p className="text-xs text-muted-foreground sm:col-span-2">Same amount, category and card/account every month. You'll get a notification on the day to confirm it was debited.</p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <DialogFooter className="gap-2">
           {!initial && <Button variant="outline" onClick={() => save(true)} disabled={busy}>Save & add another</Button>}

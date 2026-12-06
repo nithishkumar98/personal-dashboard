@@ -5,7 +5,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ColorPicker, Field, useBusy } from "@/components/common";
-import { AutopayFields, autopayValid, blankAutopay, type AutopayDraft } from "@/components/AutopayForm";
 import { useData } from "@/lib/data";
 import { today } from "@/lib/period";
 import { ACCOUNT_KINDS, PALE_COLORS, PAYMENT_KINDS, type PaymentKind, type PaymentMethod } from "@/lib/types";
@@ -20,7 +19,7 @@ export type MethodGroup = "card" | "account";
 export function MethodDialog({ group, initial, open, onOpenChange }: {
   group: MethodGroup; initial?: PaymentMethod | null; open: boolean; onOpenChange: (o: boolean) => void;
 }) {
-  const { methods, autopays } = useData();
+  const { methods } = useData();
   const banks = methods.rows.filter((m) => m.kind === "bank_account" && m.is_active && m.id !== initial?.id);
   const isCardGroup = group === "card";
   const blank = (): Partial<PaymentMethod> => ({
@@ -30,23 +29,19 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
   const [form, setForm] = useState<Partial<PaymentMethod>>(blank());
   const [balanceText, setBalanceText] = useState("");
   const [limitText, setLimitText] = useState("");
-  const [useAuto, setUseAuto] = useState(false);
-  const [auto, setAuto] = useState<AutopayDraft>(blankAutopay());
   useEffect(() => {
     if (!open) return;
     const f = initial ?? blank();
     setForm(f); setBalanceText(f.balance != null ? String(f.balance) : ""); setLimitText(f.credit_limit != null ? String(f.credit_limit) : "");
-    setUseAuto(false); setAuto(blankAutopay());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial]);
   const set = (p: Partial<PaymentMethod>) => setForm((f) => ({ ...f, ...p }));
   const last4Bad = !!form.last4 && !/^\d{4}$/.test(form.last4);
   const { busy, run } = useBusy();
-  const linked = initial ? autopays.rows.filter((a) => a.method_id === initial.id).length : 0;
   const hasCash = methods.rows.some((m) => m.kind === "cash");
   const offerCash = !initial && !isCardGroup && !hasCash && form.kind !== "cash";
   const [makeCash, setMakeCash] = useState(true);
-  const valid = !last4Bad && (!useAuto || autopayValid(auto));
+  const valid = !last4Bad;
   const autoAlias = () => {
     const label = PAYMENT_KINDS.find((k) => k.value === form.kind)?.label ?? "Account";
     return [form.bank_name?.trim(), form.card_name?.trim() || label].filter(Boolean).join(" ") + (form.last4 ? ` ••${form.last4}` : "");
@@ -65,8 +60,7 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
       ...(isCardGroup ? {} : { balance: bal, balance_as_of: bal == null ? null : balanceChanged || !initial?.balance_as_of ? today() : initial.balance_as_of }),
     };
     if (offerCash && makeCash) await methods.insert({ kind: "cash", alias: "Cash in hand", is_active: true, color: PALE_COLORS[3], balance: 0, balance_as_of: today() });
-    const saved = initial ? (await methods.update(initial.id, row), initial) : await methods.insert(row);
-    if (useAuto && saved) await autopays.insert({ ...auto, name: auto.name.trim(), method_id: saved.id, is_active: true, start_date: today() });
+    if (initial) await methods.update(initial.id, row); else await methods.insert(row);
     onOpenChange(false);
   };
   const save = () => run(saveRaw);
@@ -144,14 +138,6 @@ export function MethodDialog({ group, initial, open, onOpenChange }: {
           )}
           <Field label="Colour" className="col-span-2"><ColorPicker value={form.color} onChange={(c) => set({ color: c })} /></Field>
 
-          <div className="col-span-2 rounded-xl border bg-muted/40 p-3">
-            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-              <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--brand))]" checked={useAuto} onChange={(e) => setUseAuto(e.target.checked)} />
-              Set up an auto-pay <span className="text-xs font-normal text-muted-foreground">(optional)</span>
-            </label>
-            {linked > 0 && !useAuto && <p className="mt-1 text-xs text-muted-foreground">{linked} auto-pay{linked > 1 ? "s" : ""} already linked. Manage them in the Auto-pay tab.</p>}
-            {useAuto && <div className="mt-3"><AutopayFields value={auto} onChange={setAuto} /></div>}
-          </div>
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
