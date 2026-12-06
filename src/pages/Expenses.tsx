@@ -200,23 +200,6 @@ export default function ExpensesPage() {
   const clearAll = () => { setCats([]); setPms([]); setTypes([]); setBanks([]); setMinAmt(""); setMaxAmt(""); setQ(""); setRange(initialRange("month")); };
   const bankOptions = [...new Set(methods.rows.map((m) => m.bank_name).filter((b): b is string => !!b))].sort();
 
-  const byMethod = useMemo(() => {
-    const m = new Map<string, { label: string; detail: string; value: number; count: number }>();
-    filtered.forEach((e) => {
-      const k = pmKey(e), pm = e.payment_method_id ? methodById.get(e.payment_method_id) : undefined;
-      const cur = m.get(k) ?? { label: (pm ? pmName(pm) : undefined) ?? e.payment_method ?? "Other", detail: pm ? pmDetail(pm) : "", value: 0, count: 0 };
-      cur.value += e.amount; cur.count += 1; m.set(k, cur);
-    });
-    return [...m.entries()].map(([key, v]) => ({ key, ...v })).sort((a, b) => b.value - a.value);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtered, methodById]);
-
-  const byType = useMemo(() => {
-    const m = new Map<string, { type: string; value: number; count: number }>();
-    filtered.forEach((e) => { const t = typeOf(e), c = m.get(t) ?? { type: t, value: 0, count: 0 }; c.value += e.amount; c.count++; m.set(t, c); });
-    return [...m.values()].sort((a, b) => b.value - a.value);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtered]);
   const total = filtered.reduce((s, e) => s + e.amount, 0);
   const firstDay = range.preset === "all" ? filtered.at(-1)?.spent_on ?? today() : range.from;
   const lastDay = range.to > today() ? today() : range.to;
@@ -374,41 +357,6 @@ export default function ExpensesPage() {
           ) : <Empty>No expenses in this range.</Empty>}
         </Section>
       </div>
-
-      <Section title="By card / payment method" className="mb-4">
-        {byMethod.length ? (
-          <ul className="space-y-2.5">
-            {byMethod.map((m) => (
-              <li key={m.key}>
-                <button className="flex w-full items-center gap-3 text-left text-sm hover:opacity-80" onClick={() => setPms([m.key])}>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{m.label}</span>
-                    {m.detail && <span className="block truncate text-xs text-muted-foreground">{m.detail}</span>}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{m.count} txn</span>
-                  <span className="w-24 text-right tabular-nums">{money(m.value)}</span>
-                  <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{total ? Math.round((m.value / total) * 100) : 0}%</span>
-                </button>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${total ? (m.value / total) * 100 : 0}%`, background: SERIES[0] }} /></div>
-              </li>
-            ))}
-          </ul>
-        ) : <Empty>No expenses in this range.</Empty>}
-      </Section>
-
-      <Section title="By payment type" className="mb-4">
-        {byType.length ? (
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {byType.map((t) => (
-              <button key={t.type} onClick={() => setTypes([t.type])} className="rounded-xl border bg-card/60 p-3 text-left transition-colors hover:bg-accent/60">
-                <p className="text-xs text-muted-foreground">{t.type} · {t.count} txn</p>
-                <p className="text-base font-semibold tabular-nums">{money(t.value)}</p>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${total ? (t.value / total) * 100 : 0}%`, background: SERIES[1] }} /></div>
-              </button>
-            ))}
-          </div>
-        ) : <Empty>No expenses in this range.</Empty>}
-      </Section>
 
       <MoneyMovements from={range.from} to={range.to} />
 
