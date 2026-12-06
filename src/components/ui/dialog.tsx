@@ -18,15 +18,14 @@ const DialogContent = React.forwardRef<
       className={cn(
         // Phones: a sheet that drops down from the top (so the keyboard never covers it), at least 60% of the screen tall,
         // scrolling inside. sm and up: the usual centred dialog.
-        "fixed inset-x-0 top-0 z-50 mx-auto grid max-h-[88dvh] min-h-[60dvh] w-full max-w-lg content-start gap-4 overflow-y-auto overscroll-contain rounded-b-3xl border border-t-0 bg-card p-6 pb-4 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] shadow-lift duration-300 [-webkit-overflow-scrolling:touch] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
-        "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:border-t sm:p-6 sm:max-h-[90vh] sm:mx-0 sm:min-h-0 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:duration-200 sm:data-[state=closed]:slide-out-to-top-0 sm:data-[state=open]:slide-in-from-top-0 sm:data-[state=closed]:zoom-out-95 sm:data-[state=open]:zoom-in-95",
+        "fixed inset-x-3 top-[calc(env(safe-area-inset-top)+1.5rem)] z-50 mx-auto grid max-h-[calc(86dvh-env(safe-area-inset-top))] min-h-[55dvh] w-auto max-w-lg content-start gap-4 overflow-y-auto overscroll-contain rounded-3xl border bg-card p-5 pb-4 shadow-lift duration-300 [-webkit-overflow-scrolling:touch] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
+        "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:rounded-2xl sm:p-6 sm:max-h-[90vh] sm:mx-0 sm:min-h-0 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:duration-200 sm:data-[state=closed]:slide-out-to-top-0 sm:data-[state=open]:slide-in-from-top-0 sm:data-[state=closed]:zoom-out-95 sm:data-[state=open]:zoom-in-95",
         className
       )}
       {...props}
     >
       {children}
-      <span aria-hidden className="mx-auto mt-1 h-1 w-10 rounded-full bg-muted-foreground/25 sm:hidden" />
-      <DialogPrimitive.Close className="absolute right-4 top-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))] grid h-8 w-8 place-items-center sm:top-4 sm:h-auto sm:w-auto sm:block rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none">
+      <DialogPrimitive.Close className="absolute right-4 top-3.5 grid h-8 w-8 place-items-center sm:top-4 sm:h-auto sm:w-auto sm:block rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>
