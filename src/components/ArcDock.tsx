@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, ChevronUp, Plus } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useEffect, useRef, useState, type TouchEvent } from "react";
+import { NavLink, useLocation } from "react-router-dom";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { NAV } from "@/components/nav";
 import { cn } from "@/lib/utils";
 
@@ -15,10 +14,21 @@ const buzz = () => { try { navigator.vibrate?.(8); } catch { /* not supported */
 /** Mobile navigation: Overview in the centre, every other page on a semicircle around it. */
 export function ArcDock() {
   const loc = useLocation();
-  const navigate = useNavigate();
   const [open, setOpen] = useState(() => { try { return localStorage.getItem("ld-dock") !== "0"; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem("ld-dock", open ? "1" : "0"); } catch { /* storage may be blocked */ } }, [open]);
 
+  // Swipe up to open the menu, swipe down to fold it away.
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const last = useRef({ x: 0, y: 0 });
+  const onTouchStart = (e: TouchEvent) => { const t = e.touches[0]; start.current = { x: t.clientX, y: t.clientY }; last.current = start.current; };
+  const onTouchMove = (e: TouchEvent) => { const t = e.touches[0]; if (t) last.current = { x: t.clientX, y: t.clientY }; };
+  const onTouchEnd = () => {
+    const s0 = start.current; start.current = null;
+    if (!s0) return;
+    const dy = last.current.y - s0.y, dx = last.current.x - s0.x;
+    if (Math.abs(dy) < 30 || Math.abs(dx) > Math.abs(dy)) return;
+    if (dy < 0 && !open) { buzz(); setOpen(true); } else if (dy > 0 && open) { buzz(); setOpen(false); }
+  };
   const home = NAV[0];
   const others = NAV.slice(1);
   const activeIdx = others.findIndex((n) => loc.pathname.startsWith(n.to));
@@ -28,12 +38,13 @@ export function ArcDock() {
     return { x: Math.cos(theta) * ORBIT, y: Math.sin(theta) * ORBIT };
   };
   const ind = onHome ? { x: 0, y: 0 } : pos(activeIdx);
-  const quickAdd = (to: string) => navigate(to, { state: { quickAdd: true } });
   const slot = { bottom: `calc(${PIVOT_Y}px + env(safe-area-inset-bottom))` };
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 md:hidden" style={{ height: R + PIVOT_Y + 28 }}>
-      <div className="relative mx-auto h-full w-full max-w-[420px]">
+      <div className="relative mx-auto h-full w-full max-w-[420px]" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
+        {/* swipe area: the folded bottom strip, or the whole disc when open */}
+        <div className="pointer-events-auto absolute inset-x-0 bottom-0 touch-none" style={{ height: open ? R + PIVOT_Y : PIVOT_Y + 36 }} aria-hidden />
         {/* glass half-disc */}
         <div className="absolute left-1/2 -translate-x-1/2 overflow-hidden" style={{ width: R * 2, height: R + PIVOT_Y, bottom: 0 }} aria-hidden>
           <div
@@ -63,7 +74,7 @@ export function ArcDock() {
           return (
             <NavLink
               key={n.to} to={n.to} aria-label={n.label} onClick={buzz} tabIndex={open ? 0 : -1}
-              className={cn("group absolute flex w-[58px] -translate-x-1/2 translate-y-1/2 flex-col items-center gap-0.5", open ? "pointer-events-auto" : "pointer-events-none")}
+              className={cn("group absolute h-11 w-11 -translate-x-1/2 translate-y-1/2", open ? "pointer-events-auto" : "pointer-events-none")}
               style={{
                 left: `calc(50% + ${open ? x : 0}px)`, ...slot,
                 bottom: `calc(${PIVOT_Y + (open ? y : 0)}px + env(safe-area-inset-bottom))`,
@@ -77,7 +88,7 @@ export function ArcDock() {
               >
                 <n.icon className="h-[20px] w-[20px]" />
               </span>
-              <span className={cn("text-[9.5px] font-medium leading-none", active ? "text-foreground" : "text-muted-foreground")}>{n.label}</span>
+              <span className={cn("pointer-events-none absolute left-1/2 top-full mt-[7px] -translate-x-1/2 whitespace-nowrap text-[9.5px] font-medium leading-none", active ? "text-foreground" : "text-muted-foreground")}>{n.label}</span>
             </NavLink>
           );
         })}
@@ -101,23 +112,6 @@ export function ArcDock() {
         >
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
         </button>
-
-        {/* quick add */}
-        <div className="pointer-events-auto absolute right-4" style={{ bottom: "calc(18px + env(safe-area-inset-bottom))" }}>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="Quick add" className="grid h-12 w-12 place-items-center rounded-full bg-foreground text-background shadow-lift transition-transform active:scale-90">
-                <Plus className="h-6 w-6" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="end" className="mb-1">
-              <DropdownMenuLabel>Create new</DropdownMenuLabel>
-              {NAV.filter((n) => n.addLabel).map((n) => (
-                <DropdownMenuItem key={n.to} onSelect={() => quickAdd(n.to)}><n.icon />{n.addLabel}</DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
       </div>
     </div>
   );
