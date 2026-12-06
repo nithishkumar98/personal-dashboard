@@ -199,7 +199,7 @@ export default function DietPage() {
       </div>
 
       <div className="mb-3 flex items-center gap-2"><RangeFilter value={range} onChange={setRange} /></div>
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Avg calories / day" value={`${num(avgC)} kcal`} tone={avgC > calT.value ? "bad" : "good"} hint={`target ≤ ${num(calT.value)}`} />
         <StatCard label="Avg protein / day" value={`${num(avgP)} g`} tone={avgP >= proT.value ? "good" : "warn"} hint={`target ≥ ${num(proT.value)}`} />
         <StatCard label="Days within calories" value={`${daysOnTarget} / ${logged.length}`} />

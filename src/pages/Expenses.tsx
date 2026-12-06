@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  ChartTooltip, DeleteButton, MultiFilter, useQuickAdd, Empty, Field, PageHeader, RangeFilter, SERIES, Section, StatCard,
+  ChartTooltip, DeleteButton, ListRow, MultiFilter, RowMenu, useQuickAdd, Empty, Field, PageHeader, RangeFilter, SERIES, Section, StatCard,
   axisProps, gridProps, initialRange, useBusy } from "@/components/common";
 import { GoalStrip } from "@/components/goals";
 import { useData } from "@/lib/data";
@@ -263,7 +263,7 @@ export default function ExpensesPage() {
       <GoalStrip domain="expense" />
       <BankBalances />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="scroll-row mb-4 items-center gap-2 sm:flex-wrap">
         <RangeFilter value={range} onChange={setRange} />
         <MultiFilter label="Category" value={cats} onChange={setCats} options={cats_.list.map((c) => ({ value: c, label: c }))} />
         <MultiFilter label="Payment type" value={types} onChange={setTypes} options={PAY_TYPES.map((t) => ({ value: t, label: t }))} />
@@ -377,7 +377,40 @@ export default function ExpensesPage() {
       <MoneyMovements from={range.from} to={range.to} />
 
       <Section title={`Transactions (${filtered.length})`}>
-        {filtered.length ? (
+        {filtered.length ? (<>
+          {/* phones: a bank-app style list grouped by day */}
+          <div className="-mt-1 md:hidden">
+            {(() => {
+              const days: { day: string; rows: Expense[] }[] = [];
+              for (const e of filtered.slice(0, 300)) {
+                const last = days[days.length - 1];
+                if (last?.day === e.spent_on) last.rows.push(e); else days.push({ day: e.spent_on, rows: [e] });
+              }
+              const t = today();
+              return days.map(({ day, rows }) => (
+                <div key={day} className="border-t first:border-t-0">
+                  <div className="flex items-baseline justify-between pb-0.5 pt-3 text-xs font-medium text-muted-foreground">
+                    <span>{day === t ? "Today" : format(parseISO(day), "EEE, d MMM")}</span>
+                    <span className="tabular-nums">−{money(rows.reduce((a, r) => a + Number(r.amount), 0))}</span>
+                  </div>
+                  {rows.map((e) => {
+                    const m = e.payment_method_id ? methodById.get(e.payment_method_id) : undefined;
+                    return (
+                      <ListRow key={e.id}
+                        onClick={() => { setEditing(e); setOpen(true); }}
+                        lead={<span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[13px] font-semibold text-black/70" style={{ background: `color-mix(in srgb, ${colorOf(e.category)} 28%, white)` }}>{e.category.slice(0, 1)}</span>}
+                        title={e.note || e.category}
+                        sub={[e.note ? e.category : null, m ? pmName(m) : typeOf(e) || null, e.spent_time ? fmtTime(e.spent_time) : null].filter(Boolean).join(" · ")}
+                        value={`−${money(e.amount)}`}
+                        menu={<RowMenu onEdit={() => { setEditing(e); setOpen(true); }} onDelete={() => expenses.remove(e.id)} />}
+                      />
+                    );
+                  })}
+                </div>
+              ));
+            })()}
+          </div>
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow><TableHead>Date</TableHead><TableHead>Category</TableHead><TableHead>Note</TableHead><TableHead>Paid from · type</TableHead><TableHead className="text-right">Amount</TableHead><TableHead /></TableRow>
@@ -410,7 +443,8 @@ export default function ExpensesPage() {
               ))}
             </TableBody>
           </Table>
-        ) : <Empty>Nothing matches these filters.</Empty>}
+          </div>
+        </>) : <Empty>Nothing matches these filters.</Empty>}
       </Section>
         </TabsContent>
         <TabsContent value="calendar" className="mt-4">

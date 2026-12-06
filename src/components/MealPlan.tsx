@@ -150,9 +150,31 @@ export function PlanToday({ date, onOpenPlan }: { date: string; onOpenPlan: () =
       action={<div className="flex items-center gap-2">
         <span className="hidden text-xs text-muted-foreground sm:inline">{num(kcal)} kcal · {num(protein)} g protein planned</span>
         <Button size="sm" variant="outline" onClick={logAll} disabled={busy || !pending}>{pending ? `Log all (${pending})` : "All logged"}</Button>
-        <Button size="sm" variant="ghost" onClick={onOpenPlan}>Full plan</Button>
+        <Button size="sm" variant="ghost" className="max-sm:px-2" onClick={onOpenPlan}>Full plan</Button>
       </div>}>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+      {/* phones: one compact row per meal */}
+      <div className="-mt-1 divide-y sm:hidden">
+        {items.map(({ s, it }) => {
+          if (!it) return null;
+          const done = logged(it), on = isOn(date, `meal:${s.id}`), img = foodImage(it.image);
+          return (
+            <div key={s.id} className="flex items-center gap-3 py-2.5">
+              <div className={cn("grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#f6fafc]", (done || on) && "ring-2 ring-emerald-400")}>
+                {img ? <img src={img} alt="" loading="lazy" className="h-full w-full object-contain" /> : <Utensils className="h-4 w-4 text-muted-foreground" />}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground"><s.icon className="h-3 w-3 text-emerald-600" />{s.label} · {num(it.kcal)} kcal · P {num(it.protein, 1)} g</div>
+                <p className="line-clamp-2 text-[13px] leading-snug">{it.title}</p>
+              </div>
+              {done
+                ? <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-emerald-700"><Check className="h-4 w-4" />Logged</span>
+                : <Button size="sm" variant="secondary" className="h-8 shrink-0 rounded-lg px-3" disabled={busy} onClick={() => logOne(s.id, it)}>Log</Button>}
+            </div>
+          );
+        })}
+        <div className="pt-2.5 text-xs text-muted-foreground">{num(kcal)} kcal · {num(protein)} g protein planned</div>
+      </div>
+      <div className="hidden gap-2 sm:grid sm:grid-cols-2 lg:grid-cols-5">
         {items.map(({ s, it }) => {
           if (!it) return null;
           const done = logged(it), on = isOn(date, `meal:${s.id}`), img = foodImage(it.image);

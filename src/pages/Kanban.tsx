@@ -6,14 +6,14 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { CalendarDays, Flag, Plus, Search, Target } from "lucide-react";
+import { CalendarDays, Check, Flag, Plus, Search, Target } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { DeleteButton, Field, FilterSelect, PageHeader, StatCard, useQuickAdd, useBusy } from "@/components/common";
+import { DeleteButton, RowMenu, Field, FilterSelect, PageHeader, StatCard, useQuickAdd, useBusy } from "@/components/common";
 import { GoalStrip, PERIOD_LABEL } from "@/components/goals";
 import { useData } from "@/lib/data";
 import { iso, periodRange, periodStart, today } from "@/lib/period";
@@ -159,6 +159,57 @@ function Column({ id, title, dot, items, goalNames, onOpen, onAdd }: {
   );
 }
 
+/** Phones: one status at a time (chips on top), a plain list you can tick off, and a menu to move a task. */
+function MobileTasks({ byCol, goalNames, onOpen, onAdd, onMove }: {
+  byCol: Record<TaskStatus, Task[]>; goalNames: Record<string, string>; onOpen: (t: Task) => void; onAdd: (s: TaskStatus) => void; onMove: (t: Task, s: TaskStatus) => void;
+}) {
+  const [tab, setTab] = useState<TaskStatus>(() => (byCol.in_progress.length ? "in_progress" : "todo"));
+  const col = COLUMNS.find((c) => c.id === tab)!;
+  const items = byCol[tab];
+  return (
+    <div className="md:hidden">
+      <div className="scroll-row mb-3 gap-2" role="tablist" aria-label="Task status">
+        {COLUMNS.map((c) => (
+          <button key={c.id} type="button" role="tab" aria-selected={tab === c.id} onClick={() => setTab(c.id)}
+            className={cn("flex snap-start items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium transition",
+              tab === c.id ? "border-transparent bg-foreground text-background" : "bg-card/70 text-muted-foreground")}>
+            <span className={cn("h-2 w-2 rounded-full", c.dot)} />{c.title}
+            <span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", tab === c.id ? "bg-background/20" : "bg-muted")}>{byCol[c.id].length}</span>
+          </button>
+        ))}
+      </div>
+      <div className="overflow-hidden rounded-2xl border bg-card/75 shadow-soft backdrop-blur-xl">
+        {items.map((t) => {
+          const overdue = t.due_date && t.status !== "done" && t.due_date < today();
+          const done = t.status === "done";
+          return (
+            <div key={t.id} className="flex items-start gap-3 border-b px-3.5 py-3 last:border-b-0">
+              <button type="button" aria-label={done ? "Mark as not done" : "Mark as done"} onClick={() => onMove(t, done ? "todo" : "done")}
+                className={cn("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition", done ? "border-emerald-600 bg-emerald-600 text-white" : "border-muted-foreground/40 active:scale-90")}>
+                {done && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+              </button>
+              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onOpen(t)}>
+                <div className={cn("text-[15px] font-medium leading-snug", done && "text-muted-foreground line-through")}>{t.title}</div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                  <span className={cn("inline-flex items-center gap-1", PRIORITY[t.priority].cls)}><Flag className="h-3 w-3" />{PRIORITY[t.priority].label}</span>
+                  {t.due_date && <span className={cn("inline-flex items-center gap-1", overdue && "font-medium text-red-600 dark:text-red-400")}><CalendarDays className="h-3 w-3" />{t.due_date === today() ? "Today" : format(parseISO(t.due_date), "d MMM")}</span>}
+                  {t.tags.map((x) => <span key={x}>#{x}</span>)}
+                  {t.goal_id && goalNames[t.goal_id] && <span className="inline-flex items-center gap-1"><Target className="h-3 w-3" />{goalNames[t.goal_id]}</span>}
+                </div>
+              </button>
+              <RowMenu onEdit={() => onOpen(t)} extra={COLUMNS.filter((c) => c.id !== t.status).map((c) => ({ label: `Move to ${c.title}`, onSelect: () => onMove(t, c.id) }))} />
+            </div>
+          );
+        })}
+        <button type="button" onClick={() => onAdd(tab)} className="flex w-full items-center gap-2 px-3.5 py-3 text-sm text-muted-foreground active:bg-muted/50">
+          <Plus className="h-4 w-4" /> Add to {col.title.toLowerCase()}
+        </button>
+      </div>
+      {!items.length && <p className="mt-3 text-center text-xs text-muted-foreground">Nothing in {col.title.toLowerCase()}.</p>}
+    </div>
+  );
+}
+
 export default function KanbanPage() {
   const { tasks, goals } = useData();
   const [q, setQ] = useState("");
@@ -246,16 +297,16 @@ export default function KanbanPage() {
         <Button onClick={() => { setEditing(null); setNewStatus("todo"); setOpen(true); }}><Plus /> New task</Button>
       </PageHeader>
       <GoalStrip domain="task" />
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Open tasks" value={open_.length} hint={`${byCol.in_progress.length} in progress`} />
         <StatCard label="Overdue" value={overdue} tone={overdue ? "bad" : "good"} hint={overdue ? "Needs attention" : "All clear"} />
         <StatCard label="Due this week" value={dueWeek} />
         <StatCard label="Done this week" value={doneWeek} tone="good" />
       </div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="scroll-row mb-4 items-center gap-2 sm:flex-wrap">
         <div className="relative">
           <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
-          <Input className="h-8 w-[200px] pl-8" placeholder="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input className="h-8 w-[150px] pl-8 sm:w-[200px]" placeholder="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <FilterSelect value={priority} onChange={setPriority} placeholder="All priorities" options={Object.entries(PRIORITY).map(([value, v]) => ({ value, label: v.label }))} />
         <FilterSelect value={tag} onChange={setTag} placeholder="All tags" options={allTags} />
@@ -272,6 +323,11 @@ export default function KanbanPage() {
           </SelectContent>
         </Select>
       </div>
+      <MobileTasks byCol={byCol} goalNames={goalNames}
+        onOpen={(t) => { setEditing(t); setOpen(true); }}
+        onAdd={(st) => { setEditing(null); setNewStatus(st); setOpen(true); }}
+        onMove={(t, st) => { void tasks.update(t.id, { status: st, position: nextPosition(st) }); }} />
+      <div className="hidden md:block">
       <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveId(null)}>
         <div className="flex gap-3 overflow-x-auto pb-4">
           {COLUMNS.map((c) => (
@@ -282,6 +338,7 @@ export default function KanbanPage() {
         </div>
         <DragOverlay>{active && <TaskCard task={active} goalName={active.goal_id ? goalNames[active.goal_id] : undefined} overlay />}</DragOverlay>
       </DndContext>
+      </div>
       <TaskDialog open={open} onOpenChange={setOpen} initial={editing} defaultStatus={newStatus} nextPosition={nextPosition} />
     </>
   );

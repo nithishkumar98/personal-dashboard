@@ -65,7 +65,7 @@ export function GoalCard({ goal, data, onEdit, compact }: { goal: Goal; data: Al
           <div className="flex shrink-0 items-center gap-1">
             <Badge variant={s.variant} className="gap-1 rounded-full">{s.icon}{STATE_LABEL[p.state]}</Badge>
             {onEdit && (
-              <Button size="icon" variant="ghost" className="h-7 w-7 opacity-0 group-hover:opacity-100" onClick={() => onEdit(goal)} aria-label="Edit goal">
+              <Button size="icon" variant="ghost" className="h-7 w-7 sm:opacity-0 sm:group-hover:opacity-100" onClick={() => onEdit(goal)} aria-label="Edit goal">
                 <Pencil />
               </Button>
             )}
@@ -234,19 +234,31 @@ export function GoalStrip({ domain }: { domain: Domain }) {
   }, [goals.rows, domain]);
 
   return (
-    <div className="mb-6">
+    <div className="mb-5 sm:mb-6">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-sm font-medium text-muted-foreground">
-          Goals right now · week of {format(periodStart("week"), "d MMM")}, {format(new Date(), "MMMM yyyy")}
+          <span className="sm:hidden">Goals right now{current.length ? ` · ${current.length}` : ""}</span>
+          <span className="hidden sm:inline">Goals right now · week of {format(periodStart("week"), "d MMM")}, {format(new Date(), "MMMM yyyy")}</span>
         </h2>
         <Button size="sm" variant="outline" onClick={() => { setEditing(null); setOpen(true); }}><Plus /> Goal</Button>
       </div>
       {current.length ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {current.map((g) => <GoalCard key={g.id} goal={g} data={data} compact onEdit={(x) => { setEditing(x); setOpen(true); }} />)}
+        // phones: a swipeable row of cards; larger screens: a grid
+        <div className="scroll-row gap-3 sm:grid sm:grid-cols-2 xl:grid-cols-3">
+          {current.map((g) => (
+            <div key={g.id} className={cn("snap-start max-sm:shrink-0", current.length > 1 ? "max-sm:w-[84%]" : "max-sm:w-full")}>
+              <GoalCard goal={g} data={data} compact onEdit={(x) => { setEditing(x); setOpen(true); }} />
+            </div>
+          ))}
         </div>
       ) : (
-        <Empty>No {DOMAIN_LABEL[domain].toLowerCase()} goals for this week, month or year yet.</Empty>
+        <>
+          <button type="button" onClick={() => { setEditing(null); setOpen(true); }}
+            className="w-full rounded-2xl border border-dashed bg-card/40 px-4 py-3 text-left text-sm text-muted-foreground sm:hidden">
+            No {DOMAIN_LABEL[domain].toLowerCase()} goals yet · <span className="font-medium text-foreground">add one</span>
+          </button>
+          <div className="hidden sm:block"><Empty>No {DOMAIN_LABEL[domain].toLowerCase()} goals for this week, month or year yet.</Empty></div>
+        </>
       )}
       <GoalDialog open={open} onOpenChange={setOpen} initial={editing} defaultDomain={domain} />
     </div>

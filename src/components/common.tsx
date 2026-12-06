@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowDownRight, ArrowUpRight, Check, ChevronDown } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, MoreHorizontal, Pencil } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,12 +14,12 @@ import { cn } from "@/lib/utils";
 
 export function PageHeader({ title, description, children }: { title: string; description?: string; children?: ReactNode }) {
   return (
-    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-5 flex flex-col gap-3 sm:mb-7 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
       <div>
-        <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.02em] sm:text-[32px]">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
+        <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] sm:text-[32px]">{title}</h1>
+        {description && <p className="mt-1 hidden max-w-2xl text-sm text-muted-foreground sm:block">{description}</p>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1">{children}</div>}
     </div>
   );
 }
@@ -84,13 +84,13 @@ export function StatCard({
 }) {
   return (
     <Card className="group relative overflow-hidden hover:shadow-lift">
-      <CardContent className="p-4 pb-3">
-        <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-          <span>{label}</span>
-          {icon && <span className="grid h-7 w-7 place-items-center rounded-lg bg-muted text-foreground/70 [&_svg]:size-3.5">{icon}</span>}
+      <CardContent className="p-3.5 pb-3 sm:p-4 sm:pb-3">
+        <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+          <span className="truncate">{label}</span>
+          {icon && <span className="hidden h-7 w-7 shrink-0 place-items-center sm:grid rounded-lg bg-muted text-foreground/70 [&_svg]:size-3.5">{icon}</span>}
         </div>
         <div className="mt-2 flex items-baseline gap-2">
-          <div className="num text-[26px] font-semibold leading-none tracking-tight">{value}</div>
+          <div className="num truncate text-[21px] font-semibold leading-none tracking-tight sm:text-[26px]">{value}</div>
           {delta}
         </div>
         {hint && (
@@ -113,12 +113,12 @@ export function StatCard({
 
 export function Section({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <Card className={className}>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+    <Card className={cn("min-w-0", className)}>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 pb-3 sm:p-5 sm:pb-3">
         <CardTitle className="text-[15px] font-semibold tracking-tight">{title}</CardTitle>
         {action}
       </CardHeader>
-      <CardContent>{children}</CardContent>
+      <CardContent className="p-4 pt-0 sm:p-5 sm:pt-0">{children}</CardContent>
     </Card>
   );
 }
@@ -141,7 +141,7 @@ export const initialRange = (preset: RangePreset = "month"): DateRange => ({ pre
 
 export function RangeFilter({ value, onChange }: { value: DateRange; onChange: (r: DateRange) => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex items-center gap-2 sm:flex-wrap">
       <Select
         value={value.preset}
         onValueChange={(p) => {
@@ -293,6 +293,49 @@ export function ColorPicker({ value, onChange }: { value: string | null | undefi
           {value === c && <Check className="h-4 w-4 text-black/60" strokeWidth={3} />}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Phone rows: a "⋯" button that opens Edit / Delete (delete asks once more). */
+export function RowMenu({ onEdit, onDelete, extra }: { onEdit?: () => void; onDelete?: () => void; extra?: { label: string; onSelect: () => void }[] }) {
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <DropdownMenu onOpenChange={(o) => !o && setConfirm(false)}>
+      <DropdownMenuTrigger asChild>
+        <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-muted-foreground" aria-label="More actions" onClick={(e) => e.stopPropagation()}>
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-[160px]" onClick={(e) => e.stopPropagation()}>
+        {extra?.map((x) => <DropdownMenuItem key={x.label} onSelect={x.onSelect}>{x.label}</DropdownMenuItem>)}
+        {onEdit && <DropdownMenuItem onSelect={onEdit}><Pencil />Edit</DropdownMenuItem>}
+        {onDelete && (confirm
+          ? <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={onDelete}><Trash2 />Tap again to delete</DropdownMenuItem>
+          : <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={(e) => { e.preventDefault(); setConfirm(true); }}><Trash2 />Delete</DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** A tappable phone list row: leading badge, title + subtitle, trailing value, optional menu. */
+export function ListRow({ lead, title, sub, value, valueSub, onClick, menu, className }: {
+  lead?: ReactNode; title: ReactNode; sub?: ReactNode; value?: ReactNode; valueSub?: ReactNode; onClick?: () => void; menu?: ReactNode; className?: string;
+}) {
+  return (
+    <div className={cn("flex items-center gap-3 py-2.5", onClick && "cursor-pointer active:opacity-70", className)} onClick={onClick} role={onClick ? "button" : undefined}>
+      {lead}
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-medium">{title}</div>
+        {sub && <div className="truncate text-xs text-muted-foreground">{sub}</div>}
+      </div>
+      {(value != null || valueSub) && (
+        <div className="shrink-0 text-right">
+          {value != null && <div className="text-sm font-semibold tabular-nums">{value}</div>}
+          {valueSub && <div className="text-[11px] text-muted-foreground">{valueSub}</div>}
+        </div>
+      )}
+      {menu}
     </div>
   );
 }

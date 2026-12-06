@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  ChartTooltip, DeleteButton, Empty, useQuickAdd, Field, PageHeader, RangeFilter, SERIES, Section, StatCard, axisProps, gridProps, initialRange, useBusy } from "@/components/common";
+  ChartTooltip, DeleteButton, RowMenu, Empty, useQuickAdd, Field, PageHeader, RangeFilter, SERIES, Section, StatCard, axisProps, gridProps, initialRange, useBusy } from "@/components/common";
 import { GoalStrip } from "@/components/goals";
 import { useData } from "@/lib/data";
 import { daysBetween, inRange, today } from "@/lib/period";
@@ -43,15 +43,15 @@ function DailyLog({ date, setDate }: { date: string; setDate: (d: string) => voi
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {FIELDS.map(({ k, label, step }) => (
           <Field key={k} label={label}>
-            <Input type="number" step={step ?? "1"} value={(f[k] as number | null | undefined) ?? ""}
+            <Input type="number" inputMode="decimal" step={step ?? "1"} value={(f[k] as number | null | undefined) ?? ""}
               onChange={(e) => set({ [k]: e.target.value === "" ? null : Number(e.target.value) } as Partial<HealthLog>)} />
           </Field>
         ))}
-        <Field label="Mood">
-          <div className="flex flex-wrap gap-1">
+        <Field label="Mood" className="col-span-2 sm:col-span-1">
+          <div className="grid grid-cols-5 gap-1.5 sm:flex sm:flex-wrap sm:gap-1">
             {MOODS.map((m, i) => (
               <button key={m} type="button" onClick={() => set({ mood: i + 1 })} aria-label={`Mood ${i + 1}`}
-                className={cn("h-9 w-9 rounded-md border text-lg transition", f.mood === i + 1 ? "border-foreground bg-accent" : "opacity-60 hover:opacity-100")}>
+                className={cn("h-11 rounded-xl border text-xl transition sm:h-9 sm:w-9 sm:rounded-md sm:text-lg", f.mood === i + 1 ? "border-foreground bg-accent" : "opacity-60 hover:opacity-100")}>
                 {m}
               </button>
             ))}
@@ -61,7 +61,7 @@ function DailyLog({ date, setDate }: { date: string; setDate: (d: string) => voi
           <Textarea rows={2} value={f.notes ?? ""} onChange={(e) => set({ notes: e.target.value || null })} placeholder="How did you feel? Any symptoms, medicines, workouts…" />
         </Field>
       </div>
-      <div className="mt-3 flex justify-end"><Button onClick={save} disabled={busy}>{existing ? "Update day" : "Save day"}</Button></div>
+      <div className="mt-3 flex justify-end"><Button className="max-sm:h-11 max-sm:w-full" onClick={save} disabled={busy}>{existing ? "Update day" : "Save day"}</Button></div>
     </Section></div>
   );
 }
@@ -70,6 +70,8 @@ export default function HealthPage() {
   const { health, goals } = useData();
   const [date, setDate] = useState(today());
   const [range, setRange] = useState(initialRange("30d"));
+  const [metric, setMetric] = useState<"Weight" | "Steps" | "Sleep" | "Workout">("Weight"); // phones show one chart at a time
+  const [showAll, setShowAll] = useState(false);
   useQuickAdd(() => { setDate(today()); setTimeout(() => (document.querySelector("#checkin input[type=number]") as HTMLInputElement | null)?.focus(), 50); });
 
   const inR = useMemo(
@@ -99,7 +101,7 @@ export default function HealthPage() {
   }, [inR, range]);
 
   const chart = (title: string, key: "Steps" | "Sleep" | "Workout", color: string, unit: string, target?: number) => (
-    <Section title={title}>
+    <Section title={title} className={cn(metric !== key && "max-md:hidden")}>
       <div className="h-48">
         <ResponsiveContainer>
           <BarChart data={series}>
@@ -122,7 +124,7 @@ export default function HealthPage() {
       <div className="mb-4"><DailyLog date={date} setDate={setDate} /></div>
 
       <div className="mb-3"><RangeFilter value={range} onChange={setRange} /></div>
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Weight" icon={<Scale />} value={wLast != null ? `${num(wLast, 1)} kg` : "—"}
           tone={wFirst != null && wLast != null ? (wLast <= wFirst ? "good" : "warn") : undefined}
           hint={wFirst != null && wLast != null ? `${wLast - wFirst >= 0 ? "+" : ""}${num(wLast - wFirst, 1)} kg in range${weightT.fromGoal ? ` · goal ${weightT.value} kg` : ""}` : undefined} />
@@ -132,8 +134,15 @@ export default function HealthPage() {
       </div>
 
       {inR.length ? (
+        <>
+        <div className="mb-2 grid grid-cols-4 gap-1 rounded-xl bg-muted/70 p-1 md:hidden" role="tablist" aria-label="Chart">
+          {(["Weight", "Steps", "Sleep", "Workout"] as const).map((m) => (
+            <button key={m} type="button" role="tab" aria-selected={metric === m} onClick={() => setMetric(m)}
+              className={cn("rounded-lg py-1.5 text-xs font-medium transition", metric === m ? "bg-card text-foreground shadow-soft" : "text-muted-foreground")}>{m}</button>
+          ))}
+        </div>
         <div className="mb-4 grid gap-4 lg:grid-cols-2">
-          <Section title="Weight trend">
+          <Section title="Weight trend" className={cn(metric !== "Weight" && "max-md:hidden")}>
             <div className="h-48">
               <ResponsiveContainer>
                 <LineChart data={series}>
@@ -151,10 +160,32 @@ export default function HealthPage() {
           {chart("Sleep", "Sleep", SERIES[3], "h", sleepT.value)}
           {chart("Workout minutes", "Workout", SERIES[5], "min")}
         </div>
+        </>
       ) : <Empty>No check-ins in this range yet.</Empty>}
 
       <Section title="Log history">
-        {inR.length ? (
+        {inR.length ? (<>
+          <div className="md:hidden">
+            <div className="grid grid-cols-[1fr_repeat(4,52px)_32px] items-center gap-1 pb-1 text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+              <span>Day</span><span className="text-right">kg</span><span className="text-right">Sleep</span><span className="text-right">Steps</span><span className="text-right">Wkt</span><span />
+            </div>
+            <div className="divide-y">
+              {[...inR].reverse().slice(0, showAll ? undefined : 10).map((h) => (
+                <div key={h.id} className="grid grid-cols-[1fr_repeat(4,52px)_32px] items-center gap-1 py-1.5 text-[13px] tabular-nums">
+                  <span className="truncate">{format(parseISO(h.log_date), "EEE d")} {h.mood ? MOODS[h.mood - 1] : ""}</span>
+                  <span className="text-right">{h.weight ?? "—"}</span>
+                  <span className="text-right">{h.sleep_hours != null ? `${h.sleep_hours}h` : "—"}</span>
+                  <span className="text-right">{h.steps != null ? (h.steps >= 1000 ? `${num(h.steps / 1000, 1)}k` : h.steps) : "—"}</span>
+                  <span className="text-right">{h.workout_minutes ? `${h.workout_minutes}m` : "—"}</span>
+                  <RowMenu onEdit={() => { setDate(h.log_date); window.scrollTo({ top: 0, behavior: "smooth" }); }} onDelete={() => health.remove(h.id)} />
+                </div>
+              ))}
+            </div>
+            {inR.length > 10 && (
+              <Button variant="ghost" size="sm" className="mt-1 w-full" onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : `Show all ${inR.length} days`}</Button>
+            )}
+          </div>
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -183,7 +214,8 @@ export default function HealthPage() {
               ))}
             </TableBody>
           </Table>
-        ) : <Empty>Nothing logged yet.</Empty>}
+          </div>
+        </>) : <Empty>Nothing logged yet.</Empty>}
       </Section>
     </>
   );

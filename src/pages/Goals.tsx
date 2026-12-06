@@ -55,7 +55,7 @@ export default function GoalsPage() {
         <Button onClick={() => { setEditing(null); setOpen(true); }}><Plus /> New goal</Button>
       </PageHeader>
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="scroll-row mb-4 items-center gap-2 sm:flex-wrap sm:gap-3">
         <Tabs value={period} onValueChange={(v) => switchPeriod(v as Period)}>
           <TabsList>
             <TabsTrigger value="year">Yearly</TabsTrigger>
@@ -73,7 +73,7 @@ export default function GoalsPage() {
         <FilterSelect value={state} onChange={setState} placeholder="Any status" options={Object.entries(STATE_LABEL).map(([value, label]) => ({ value, label }))} />
       </div>
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Goals this period" value={list.length} />
         <StatCard label="Achieved" value={count("achieved")} tone="good" />
         <StatCard label="On track" value={count("on_track")} />

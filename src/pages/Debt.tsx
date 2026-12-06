@@ -13,13 +13,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   ChartTooltip, DeleteButton, Empty, useQuickAdd, Field, FilterSelect, PageHeader, RangeFilter, SERIES, Section, StatCard,
-  axisProps, gridProps, initialRange, useBusy } from "@/components/common";
+  ListRow, RowMenu, axisProps, gridProps, initialRange, useBusy } from "@/components/common";
 import { GoalStrip } from "@/components/goals";
 import { useData } from "@/lib/data";
 import { fmtMonths, monthsToPayoff, requiredPayment, simulate, summarise, type Strategy } from "@/lib/debt";
 import { inRange, today } from "@/lib/period";
 import type { Loan, LoanTxn } from "@/lib/types";
-import { money, num, compact } from "@/lib/utils";
+import { cn, money, num, compact } from "@/lib/utils";
 
 const blankLoan = (): Partial<Loan> => ({ direction: "borrowed", party: "", principal: 0, interest_rate: 0, start_date: today(), due_date: null, emi: null, status: "active", notes: "" });
 
@@ -175,7 +175,7 @@ function Planner() {
         </div>
       </Section>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Debt-free in" value={fmtMonths(result.months)} tone={result.feasible ? "good" : "bad"}
           hint={result.feasible ? `by ${format(addMonths(new Date(), result.months), "MMMM yyyy")}` : "Increase the monthly amount or set EMIs"} />
         <StatCard label="Outstanding today" value={money(total)} hint={`${active.length} loans`} />
@@ -217,6 +217,20 @@ function Planner() {
       </div>
 
       <Section title="Payoff order & dates">
+        <div className="divide-y md:hidden">
+          {[...active].sort((a, b) => (result.payoff[a.loan.id]?.month ?? 1e9) - (result.payoff[b.loan.id]?.month ?? 1e9)).map((s, i) => {
+            const p = result.payoff[s.loan.id];
+            return (
+              <ListRow key={s.loan.id}
+                lead={<span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-white" style={{ background: colorOf(s.loan.id) }}>{i + 1}</span>}
+                title={s.loan.party}
+                sub={`${money(s.balance)} · ${num(s.loan.interest_rate, 2)}%${s.loan.emi ? ` · EMI ${money(s.loan.emi)}` : ""}`}
+                value={p ? p.date : "—"} valueSub={p ? `${fmtMonths(p.month)} · ${money(p.interest)} int.` : "not within plan"}
+              />
+            );
+          })}
+        </div>
+        <div className="hidden md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -247,6 +261,7 @@ function Planner() {
             })}
           </TableBody>
         </Table>
+        </div>
       </Section>
     </div>
   );
@@ -319,7 +334,7 @@ export default function DebtPage() {
       </PageHeader>
       <GoalStrip domain="debt" />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Total borrowed (till now)" value={money(tot(borrowed, "borrowed"))} icon={<ArrowDownLeft />} hint={`${borrowed.length} loans`} />
         <StatCard label="Repaid so far" value={money(tot(borrowed, "paid"))} tone="good"
           hint={tot(borrowed, "borrowed") ? `${num((tot(borrowed, "paid") / tot(borrowed, "borrowed")) * 100)}% of all borrowing` : undefined} />
@@ -336,7 +351,7 @@ export default function DebtPage() {
         </TabsList>
 
         <TabsContent value="loans" className="grid gap-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="scroll-row items-center gap-2 sm:flex-wrap">
             <div className="relative">
               <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
               <Input className="h-8 w-[180px] pl-8" placeholder="Search name" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -345,7 +360,46 @@ export default function DebtPage() {
             <FilterSelect value={status} onChange={setStatus} placeholder="Any status" options={[{ value: "active", label: "Active" }, { value: "closed", label: "Closed" }]} />
           </div>
           <Section title={`Loans (${shown.length})`}>
-            {shown.length ? (
+            {shown.length ? (<>
+              <div className="grid gap-3 md:hidden">
+                {shown.map((s) => {
+                  const m = monthsToPayoff(s.balance, s.loan.interest_rate, s.loan.emi ?? 0);
+                  const lent = s.loan.direction === "lent";
+                  return (
+                    <div key={s.loan.id} className="rounded-2xl border bg-background/50 p-3.5">
+                      <div className="flex items-start gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-semibold">{s.loan.party}</div>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Badge variant={lent ? "success" : "secondary"} className="px-1.5 py-0">{s.loan.direction}</Badge>
+                            {s.loan.interest_rate ? `${num(s.loan.interest_rate, 2)}% p.a.` : "no interest"} · since {format(parseISO(s.loan.start_date), "MMM yy")}
+                          </div>
+                        </div>
+                        <RowMenu onEdit={() => { setEditingLoan(s.loan); setLoanOpen(true); }} onDelete={() => loans.remove(s.loan.id)} />
+                      </div>
+                      <div className="mt-3 flex items-end justify-between gap-2">
+                        <div>
+                          <div className="text-[11px] text-muted-foreground">{lent ? "They still owe" : "Balance"}</div>
+                          <div className="text-xl font-semibold tabular-nums leading-tight">{money(s.balance)}</div>
+                        </div>
+                        <div className="text-right text-[11px] text-muted-foreground">
+                          paid {money(s.paid)}<br />of {money(s.borrowed)}
+                        </div>
+                      </div>
+                      <Progress value={s.pct} className="mt-2.5 h-1.5" indicatorClassName="bg-emerald-600" />
+                      <div className="mt-2.5 flex items-center justify-between gap-2">
+                        <span className="text-xs text-muted-foreground">
+                          {num(s.pct)}% · {s.balance <= 0.5 ? "Cleared ✓" : s.loan.emi ? `${money(s.loan.emi)}/mo → ${fmtMonths(m)}` : "no EMI set"}
+                        </span>
+                        <Button size="sm" variant="outline" className="h-8 shrink-0 rounded-lg" onClick={() => openTxn({ loanId: s.loan.id, kind: "payment" })}>
+                          {lent ? "Received" : "Pay"}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="hidden md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -384,7 +438,8 @@ export default function DebtPage() {
                   })}
                 </TableBody>
               </Table>
-            ) : <Empty>No loans here yet. Add who you borrowed from (or lent to).</Empty>}
+              </div>
+            </>) : <Empty>No loans here yet. Add who you borrowed from (or lent to).</Empty>}
           </Section>
           <Section title="Repayments — last 12 months">
             <div className="h-56">
@@ -405,7 +460,22 @@ export default function DebtPage() {
 
         <TabsContent value="people">
           <Section title="Who owes whom">
-            {byParty.length ? (
+            {byParty.length ? (<>
+              <div className="divide-y md:hidden">
+                {byParty.map((p) => {
+                  const net = p.owed - p.owe;
+                  return (
+                    <ListRow key={p.party}
+                      lead={<span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold">{p.party.slice(0, 1).toUpperCase()}</span>}
+                      title={p.party}
+                      sub={[p.owe ? `you owe ${money(p.owe)}` : null, p.paid ? `repaid ${money(p.paid)}` : null, p.owed ? `owes you ${money(p.owed)}` : null].filter(Boolean).join(" · ")}
+                      value={<span className={net < 0 ? "text-red-700 dark:text-red-400" : net > 0 ? "text-emerald-700 dark:text-emerald-400" : ""}>{net === 0 ? "Settled" : `${net < 0 ? "−" : "+"}${money(Math.abs(net))}`}</span>}
+                      valueSub={net < 0 ? "you owe" : net > 0 ? "owes you" : undefined}
+                    />
+                  );
+                })}
+              </div>
+              <div className="hidden md:block">
               <Table>
                 <TableHeader><TableRow><TableHead>Person / lender</TableHead><TableHead className="text-right">I owe them</TableHead><TableHead className="text-right">I've repaid them</TableHead><TableHead className="text-right">They owe me</TableHead><TableHead className="text-right">Net</TableHead></TableRow></TableHeader>
                 <TableBody>
@@ -425,19 +495,35 @@ export default function DebtPage() {
                   })}
                 </TableBody>
               </Table>
-            ) : <Empty>No loans yet.</Empty>}
+              </div>
+            </>) : <Empty>No loans yet.</Empty>}
           </Section>
         </TabsContent>
 
         <TabsContent value="history" className="grid gap-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="scroll-row items-center gap-2 sm:flex-wrap">
             <RangeFilter value={range} onChange={setRange} />
             <FilterSelect value={txParty} onChange={setTxParty} placeholder="Everyone" options={[...new Set(loans.rows.map((l) => l.party))]} />
             <FilterSelect value={txKind} onChange={setTxKind} placeholder="All types" options={[{ value: "payment", label: "Payments" }, { value: "topup", label: "Additional amounts" }]} />
-            <span className="ml-auto text-sm text-muted-foreground">Total in view: <b className="text-foreground">{money(txShown.reduce((s, t) => s + (t.kind === "payment" ? t.amount : 0), 0))}</b> paid</span>
+            <span className="text-sm text-muted-foreground sm:ml-auto">Total in view: <b className="text-foreground">{money(txShown.reduce((s, t) => s + (t.kind === "payment" ? t.amount : 0), 0))}</b> paid</span>
           </div>
           <Section title={`Transactions (${txShown.length})`}>
-            {txShown.length ? (
+            {txShown.length ? (<>
+              <div className="divide-y md:hidden">
+                {txShown.map((t) => {
+                  const l = loanById[t.loan_id];
+                  const label = t.kind === "topup" ? "Additional" : l?.direction === "lent" ? "Received back" : "Repaid";
+                  return (
+                    <ListRow key={t.id} onClick={() => openTxn({ initial: t })}
+                      lead={<span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl text-xs font-semibold", t.kind === "topup" ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700")}>{t.kind === "topup" ? "+" : "✓"}</span>}
+                      title={l?.party ?? "Loan"} sub={[label, format(parseISO(t.txn_date), "d MMM yyyy"), t.note].filter(Boolean).join(" · ")}
+                      value={money(t.amount)}
+                      menu={<RowMenu onEdit={() => openTxn({ initial: t })} onDelete={() => txns.remove(t.id)} />}
+                    />
+                  );
+                })}
+              </div>
+              <div className="hidden md:block">
               <Table>
                 <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Name</TableHead><TableHead>Type</TableHead><TableHead>Note</TableHead><TableHead className="text-right">Amount</TableHead><TableHead /></TableRow></TableHeader>
                 <TableBody>
@@ -460,7 +546,8 @@ export default function DebtPage() {
                   })}
                 </TableBody>
               </Table>
-            ) : <Empty>No transactions match.</Empty>}
+              </div>
+            </>) : <Empty>No transactions match.</Empty>}
           </Section>
         </TabsContent>
 

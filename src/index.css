@@ -104,6 +104,13 @@
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .55; }
 
 @layer utilities {
+  /* A row that wraps on larger screens but becomes one swipeable line on phones (filters, goal cards). */
+  .scroll-row { display: flex; }
+  @media (max-width: 639px) {
+    .scroll-row { flex-wrap: nowrap; overflow-x: auto; margin-inline: -1rem; padding-inline: 1rem; scroll-snap-type: x mandatory; scroll-padding-inline: 1rem; scrollbar-width: none; overscroll-behavior-x: contain; }
+    .scroll-row::-webkit-scrollbar { display: none; }
+    .scroll-row > * { flex-shrink: 0; }
+  }
   .glass { @apply bg-card/55 backdrop-blur-2xl supports-[backdrop-filter]:bg-card/45; }
   .num { font-variant-numeric: tabular-nums; letter-spacing: -0.025em; }
 }

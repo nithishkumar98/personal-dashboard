@@ -140,7 +140,17 @@ export default function OverviewPage() {
                   ? <>You're on track with <b className="text-foreground">{healthy} of {currentGoals.length}</b> goals this {period}. <b className="text-foreground">{attention}</b> need attention.</>
                   : <>All <b className="text-foreground">{currentGoals.length}</b> goals this {period} are on track. Keep it going.</>}
             </p>
-            <div className="mt-5 flex flex-wrap gap-2">
+            {/* phones: three equal tiles; larger screens: buttons */}
+            <div className="mt-4 grid grid-cols-3 gap-2 sm:hidden">
+              {[{ to: "/expenses", icon: Plus, label: "Expense", brand: true }, { to: "/diet", icon: Salad, label: "Meal" }, { to: "/health", icon: HeartPulse, label: "Check-in" }].map((a) => (
+                <button key={a.to} type="button" onClick={() => navigate(a.to, { state: { quickAdd: true } })}
+                  className={cn("flex flex-col items-center gap-1 rounded-2xl py-2.5 text-xs font-medium shadow-soft active:scale-95 transition",
+                    a.brand ? "bg-gradient-to-br from-[#3b82f6] via-[#6366f1] to-[#a855f7] text-white" : "border bg-card/80")}>
+                  <a.icon className="h-5 w-5" />{a.label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-5 hidden flex-wrap gap-2 sm:flex">
               <Button variant="brand" className="rounded-xl" onClick={() => navigate("/expenses", { state: { quickAdd: true } })}><Plus />Log expense</Button>
               <Button variant="outline" className="rounded-xl" onClick={() => navigate("/diet", { state: { quickAdd: true } })}><Salad />Log meal</Button>
               <Button variant="outline" className="rounded-xl" onClick={() => navigate("/health", { state: { quickAdd: true } })}><HeartPulse />Daily check-in</Button>
@@ -159,7 +169,7 @@ export default function OverviewPage() {
       </Card>
 
       {/* KPI row */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Spent this month" icon={<Wallet />} value={money(monthSpend)}
           delta={<Delta value={spendDelta} goodWhenUp={false} />}
           tone={budget.fromGoal ? (monthSpend > budget.value ? "bad" : "good") : undefined}
